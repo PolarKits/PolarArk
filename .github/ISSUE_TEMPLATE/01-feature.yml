@@ -1,0 +1,26 @@
+name: 功能需求
+description: 记录可感知的用户能力。
+title: "[Feature] "
+type: Feature
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 用户场景与预期结果
+      description: 描述行为变化和受影响用户。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围、权限与依赖
+      description: 列明交付、排除项、数据权限及原生依赖。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 可复现验收与证据
+      description: 说明环境、步骤、预期和证据。
+    validations:
+      required: true

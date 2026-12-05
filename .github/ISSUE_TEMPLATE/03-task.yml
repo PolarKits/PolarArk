@@ -1,0 +1,26 @@
+name: 工程或验证任务
+description: 用于实现、独立 QA、维护与 ADR。
+title: "[Task] "
+type: Task
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: 目标、范围与依赖
+      description: 注明实现或验证角色，链接阶段、依赖及权限影响。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收步骤与预期
+      description: 说明夹具、环境、动作、失败恢复和通过条件。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据与回退
+      description: 指定证据位置、候选 SHA 和适用回退策略。
+    validations:
+      required: true

@@ -1,0 +1,26 @@
+name: 里程碑跟踪
+description: 将阶段跟踪 Issue 关联到一个原生 Milestone。
+title: "[跟踪] "
+type: Task
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: 阶段目标、必交项及硬依赖
+      description: 列出交付和排除范围，使用 Sub-issues 与 Blocked by。
+    validations:
+      required: true
+  - type: textarea
+    id: exit
+    attributes:
+      label: 整体验收与结项条件
+      description: 记录渠道矩阵、证据、风险和批准要求。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据及延期项去向
+      description: 指定证据位置；结项时填入实际候选 SHA 与结果。
+    validations:
+      required: true

@@ -1,0 +1,26 @@
+name: 缺陷报告
+description: 记录可复现的行为缺陷。
+title: "[Bug] "
+type: Bug
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: 受影响版本与环境
+      description: 含版本、平台、渠道和相关权限。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 最小复现与观察结果
+      description: 写明步骤、实际和预期；仅附脱敏信息。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 修复验收与回归证据
+      description: 描述可验证结果及需要覆盖的平台。
+    validations:
+      required: true
