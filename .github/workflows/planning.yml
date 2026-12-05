@@ -49,8 +49,11 @@ jobs:
         run: |
           sdk="$GITHUB_WORKSPACE/.flutter-sdk/bin"
           expected=$(jq -r .flutter .fvmrc)
-          actual=$("$sdk/flutter" --version --machine | jq -r .frameworkVersion)
-          test "$actual" = "$expected"
+          git -C .flutter-sdk fetch --depth 1 origin "refs/tags/$expected:refs/tags/$expected"
+          test "$(git -C .flutter-sdk rev-parse HEAD)" = "$(git -C .flutter-sdk rev-parse "$expected^{commit}")"
+          "$sdk/flutter" --version
+          "$sdk/flutter" --version --machine > "$RUNNER_TEMP/flutter-version.json"
+          test "$(jq -r .frameworkVersion "$RUNNER_TEMP/flutter-version.json")" = "$expected"
           echo "$sdk" >> "$GITHUB_PATH"
           echo "FLUTTER_SUPPRESS_ANALYTICS=true" >> "$GITHUB_ENV"
       - name: Install Linux build dependencies
