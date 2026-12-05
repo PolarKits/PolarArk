@@ -1,0 +1,11 @@
+[
+  {"name": "area:governance", "color": "0969da", "description": "仓库、CI、调度与开发流程"},
+  {"name": "area:security", "color": "0969da", "description": "Vault、权限、加密与安全基线"},
+  {"name": "area:database", "color": "0969da", "description": "数据库、查询、ER 与数据迁移"},
+  {"name": "area:workspace", "color": "0969da", "description": "资产、笔记、界面与国际化"},
+  {"name": "area:connectivity", "color": "0969da", "description": "远程会话、文件与隧道"},
+  {"name": "area:release", "color": "0969da", "description": "打包、签名、分发与渠道验收"},
+  {"name": "work:qa", "color": "8250df", "description": "独立验证、测试夹具或发布验收"},
+  {"name": "risk:high", "color": "b60205", "description": "需要明确风险评审与回退证据"},
+  {"name": "ai:ready", "color": "1a7f37", "description": "该 Issue 已获批准进入自动派发"}
+]

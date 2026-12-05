@@ -49,7 +49,7 @@ Serial 泛指本机串口与 USB 转串口，统一端点提供枚举、波特�
 
 ## 3. 桌面、移动和 Server 的代码边界
 
-桌面 GPUI 评审需增加第四类用例，测试最终包在 Xcode sandbox、MSIX 与 Linux 正常安装和系统权限下的真实运行。三桌面的 Rust 核心和 UI 可以采用同一工作区。移动渠道复用 vault、资产、协议、策略、同步、文件流和测试夹具，减少桥接为批次状态、按需内容与流式缓冲句柄。移动 UI 可以采用 Flutter 或平台原生，给定触屏交互、CJK、密钥硬件、文件选择、后台规则和 RDP 帧延迟做短探针。Flutter 官方支持范围包含桌面及 iOS/Android，鸿蒙需另测原生壳或专门 SDK，两个桌面候选均按实际平台证据决策。共享 Rust 核心接口避免依赖 UI 类型与系统密钥句柄。 [Flutter 支持的平台](https://docs.flutter.dev/reference/supported-platforms) · [GPUI 项目](https://github.com/zed-industries/zed/tree/main/crates/gpui)
+Flutter 桌面与移动壳共用 Rust 的 Vault、资产、协议、策略、同步、文件流和测试夹具。边界采用按批状态和带所有权的缓冲区，避免逐单元格桥接。桌面验证 MSIX、Xcode 沙盒、Linux 安装与宿主权限。移动验证触屏交互、CJK、密钥硬件、文件权限、后台规则与远程帧延迟。鸿蒙按原生壳和 Rust ABI 实机验证。 [Flutter 支持的平台](https://docs.flutter.dev/reference/supported-platforms)
 
 移动首期的主要任务是查看与收藏资产、打开 SSH/文件连接、按策略查库、浏览与编辑笔记、从 Server 发起或恢复任务。移动端应复用能力矩阵限制操作，对超大结果只请求适合触屏的范围，批量迁移、完整 ER 编辑和大型多面板桌面操作后置。两个渠道间的资产保管库优先用用户授权的安全同步或加密导出导入迁移，保持同一 vault schema 和跨版本回滚测试。
 
@@ -69,7 +69,7 @@ Serial 泛指本机串口与 USB 转串口，统一端点提供枚举、波特�
 
 | 里程碑 | 硬依赖 | 实现 Issue | 验收 Issue 与通过条件 |
 | --- | --- | --- | --- |
-| D01 三平台最小制品 | M01、M02 | Rust core 与候选桌面 UI 构建；定义 capability manifest、版本与平台架构。 | 清洁 Windows/Linux/macOS 设备实测安装、启动、CJK、vault 和 SSH，记录签名链、依赖许可证、Wayland/X11 与 macOS 架构范围。 |
+| D01 三平台最小制品 | M01、M02 | Rust 核心与 Flutter 桌面构建；定义 capability manifest、版本与平台架构。 | 清洁 Windows/Linux/macOS 设备实测安装、启动、CJK、vault 和 SSH，记录签名链、依赖许可证、Wayland/X11 与 macOS 架构范围。 |
 | D02 官网签名发布 | D01 | Windows 签名、Apple Developer ID/公证、Linux 签名、自动生成 SBOM 与 provenance。 | 校验证书与哈希，验证升级、拒绝损坏制品、卸载和回退数据；留存三平台可下载并验证的预览版。 |
 | D03 桌面 Serial | D01、M03 | 独立适配器、权限、设备状态与波特率 UI。 | 三平台用回环和实物夹具运行，验证拔插、权限、二进制正确性，与无 Serial 包的同步往返。 |
 | D04 Microsoft Store 探针/内测 | D01 | MSIX 能力清单和更新；如需 MSI/EXE，准备静默安装和独立无 Serial 构建。 | Partner Center 测试提交、实际安装、升级、权限和商店渠道无 Serial，发布记录显示审核结论。 |

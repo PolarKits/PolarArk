@@ -4,10 +4,10 @@ import re
 import sys
 from pathlib import PurePosixPath
 
-PORTABLE = re.compile(r"[A-Za-z0-9_.-]+")
+PORTABLE = re.compile(r"[A-Za-z0-9_.@-]+")
 RESERVED = re.compile(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", re.IGNORECASE)
 ROOT = {".github", ".gitignore", ".gitattributes", ".editorconfig", "README.md",
-        "AGENTS.md", "LICENSE", "Cargo.toml", "Cargo.lock", "apps", "crates",
+        "AGENTS.md", "LICENSE", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".fvmrc", "apps", "crates",
         "adapters", "docs", "governance", "packaging", "planning", "tests"}
 LINTED = {"planning", "governance", "docs"}
 
@@ -30,7 +30,7 @@ def find_errors(paths):
             parts[0] in LINTED or parts[:2] in {(".github", "workflows"), (".github", "ISSUE_TEMPLATE")}
         ):
             for part in parts[2:] if parts[0] == ".github" else parts[1:]:
-                if part == "README.md":
+                if part in {"README.md", ".gitkeep"}:
                     continue
                 separator = "_" if part.endswith(".py") else "-"
                 if not re.fullmatch(rf"[a-z0-9]+(?:{separator}[a-z0-9]+)*(?:\.[a-z0-9]+)*", part):

@@ -81,6 +81,37 @@ def remember(journal, entries):
     temporary.replace(journal)
 
 
+def issue_labels(code):
+    if code.endswith("-QA"):
+        return ["work:qa"]
+    domain = code.split("-")[0]
+    if domain.startswith("D") and domain[1:].isdigit() or domain == "REL":
+        return ["area:release"]
+    if domain in {"GOV", "M00"}:
+        return ["area:governance"]
+    if domain in {"SEC", "VAULT", "BASE", "AI", "SYNC", "TEAM", "MSP", "RUN"}:
+        return ["area:security"]
+    if domain in {"DB", "SQL", "ER", "DOC", "GIS", "IO", "MIG", "PERF"}:
+        return ["area:database"]
+    if domain in {"SSH", "FILE", "NET", "REMOTE"}:
+        return ["area:connectivity"]
+    if domain in {"ASSET", "ID", "NOTE", "UX", "UI", "I18N"}:
+        return ["area:workspace"]
+    return []
+
+
+def sync_labels(base):
+    manifest = Path(__file__).with_name("labels.json")
+    expected = json.loads(manifest.read_text())
+    remote = {label["name"]: label for label in gh(f"{base}/labels?per_page=100")}
+    for label in expected:
+        previous = remote.get(label["name"])
+        if previous is None:
+            gh(f"{base}/labels", "POST", label)
+        elif any(previous.get(key) != value for key, value in label.items()):
+            gh(f"{base}/labels/{label['name']}", "PATCH", label)
+
+
 def seed(repo, plan):
     base = f"repos/{repo}"
     repository = gh(base)[0]
@@ -114,14 +145,21 @@ def seed(repo, plan):
     if missing:
         raise ValueError(f"Seed prerequisites first: {', '.join(sorted(missing))}")
 
+    sync_labels(base)
+
     def issue(key, title, body, milestone):
         if key not in by_key:
             by_key[key] = gh(f"{base}/issues", "POST", {
                 "title": title, "body": f"<!-- polarark-seed:{key} -->\n\n{body}",
-                "milestone": milestone, "type": native_type(key),
+                "milestone": milestone, "type": native_type(key), "labels": issue_labels(key),
             })
             entries[key] = by_key[key]["number"]
             remember(journal, entries)
+        existing = {label["name"] for label in by_key[key].get("labels", [])}
+        desired = issue_labels(key)
+        missing_labels = [label for label in desired if label not in existing]
+        if missing_labels:
+            gh(f"{base}/issues/{by_key[key]['number']}/labels", "POST", {"labels": missing_labels})
         return by_key[key]
 
     for title, dependencies, acceptance, tasks in plan:
