@@ -232,6 +232,8 @@ def triage_decision(
     """Return a deterministic mutation plan without performing I/O."""
     if is_self_bot_event(actor, self_login):
         return TriageDecision(ignored=True)
+    if issue.get("state") == "closed":
+        return TriageDecision(ignored=True)
 
     context = issue_context(issue)
     errors = safe_errors(validation_errors)
@@ -272,6 +274,8 @@ def evaluate_issue(
 ) -> TriageDecision:
     """Run trusted validation and return the pure triage mutation plan."""
     if is_self_bot_event(actor, self_login):
+        return TriageDecision(ignored=True)
+    if issue.get("state") == "closed":
         return TriageDecision(ignored=True)
 
     context = issue_context(issue)
