@@ -294,27 +294,60 @@ class TriageDecisionTests(unittest.TestCase):
         decision = triage_issue.evaluate_issue(subject, actor="maintainer")
         output = io.StringIO()
         with (
+            mock.patch.dict(triage_issue.os.environ, {"GITHUB_ACTOR": "ci-actor"}, clear=True),
+            mock.patch.object(triage_issue.sys, "stdin", io.StringIO(json.dumps(payload))),
+            mock.patch.object(triage_issue, "evaluate_issue", return_value=decision) as evaluate,
+            redirect_stdout(output),
+        ):
+            status = triage_issue.main(["--input", "-", "--actor", "cli-actor"])
+        self.assertEqual(status, 0)
+        self.assertEqual(evaluate.call_args.kwargs["actor"], {"login": "maintainer"})
+        self.assertTrue(json.loads(output.getvalue())["dispatch_ready_rejected"])
+
+    def test_cli_input_uses_environment_actor_when_event_actor_is_missing(self):
+        subject = issue()
+        payload = {"issue": subject}
+        decision = triage_issue.evaluate_issue(subject)
+        output = io.StringIO()
+        with (
+            mock.patch.dict(triage_issue.os.environ, {"GITHUB_ACTOR": "ci-actor"}, clear=True),
             mock.patch.object(triage_issue.sys, "stdin", io.StringIO(json.dumps(payload))),
             mock.patch.object(triage_issue, "evaluate_issue", return_value=decision) as evaluate,
             redirect_stdout(output),
         ):
             status = triage_issue.main(["--input", "-"])
         self.assertEqual(status, 0)
-        self.assertEqual(evaluate.call_args.kwargs["actor"], {"login": "maintainer"})
-        self.assertTrue(json.loads(output.getvalue())["dispatch_ready_rejected"])
+        self.assertEqual(evaluate.call_args.kwargs["actor"], "ci-actor")
+
+    def test_cli_input_uses_explicit_actor_when_event_actor_is_missing(self):
+        subject = issue()
+        payload = {"issue": subject}
+        decision = triage_issue.evaluate_issue(subject)
+        output = io.StringIO()
+        with (
+            mock.patch.dict(triage_issue.os.environ, {"GITHUB_ACTOR": "ci-actor"}, clear=True),
+            mock.patch.object(triage_issue.sys, "stdin", io.StringIO(json.dumps(payload))),
+            mock.patch.object(triage_issue, "evaluate_issue", return_value=decision) as evaluate,
+            redirect_stdout(output),
+        ):
+            status = triage_issue.main(["--input", "-", "--actor", "explicit-actor"])
+        self.assertEqual(status, 0)
+        self.assertEqual(evaluate.call_args.kwargs["actor"], "explicit-actor")
 
     def test_cli_fetches_issue_by_number(self):
         subject = issue()
         decision = triage_issue.evaluate_issue(subject)
         output = io.StringIO()
         with (
+            mock.patch.dict(triage_issue.os.environ, {"GITHUB_ACTOR": "ci-actor"}, clear=True),
             mock.patch.object(triage_issue, "gh_api", return_value=subject) as api,
-            mock.patch.object(triage_issue, "evaluate_issue", return_value=decision),
+            mock.patch.object(triage_issue, "evaluate_issue", return_value=decision) as evaluate,
             redirect_stdout(output),
         ):
             status = triage_issue.main(["--issue", "17", "--repo", "PolarKits/PolarArk"])
         self.assertEqual(status, 0)
         api.assert_called_once_with("repos/PolarKits/PolarArk/issues/17")
+        self.assertEqual(evaluate.call_args.kwargs["actor"], "ci-actor")
         self.assertEqual(json.loads(output.getvalue())["issue"], 17)
 
 

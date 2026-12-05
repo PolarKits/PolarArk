@@ -539,7 +539,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise TriageError("GitHub API did not return an Issue object")
         else:
             issue, payload_actor = load_issue(args.input)
-            actor = actor or payload_actor
+            if actor_login(payload_actor):
+                actor = payload_actor
 
         number = issue.get("number")
         if not isinstance(number, int) or isinstance(number, bool) or number <= 0:
