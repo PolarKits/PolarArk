@@ -17,6 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/governance/roadmap.py
+      - run: python3 -m unittest discover -s tools/governance -p 'test_*.py'
       - run: git ls-files -z | python3 tools/governance/check_paths.py
 
   rust:

@@ -20,7 +20,7 @@ GitHub App 是签发身份，worker 是执行位置，两者配合。保留规�
 
 - Webhook 校验原始请求签名和仓库 ID，重放去重；首版也可由可信 worker 使用只读 PR API 定时取任务。读取 repo ID、PR、base SHA、head SHA、候选合并点、策略版本和 Issue 验收摘要；回执同时绑定这些数据和产物 digest。校验前后复查。基线变更触发失效与复验，严格 required check 要求候选跟进 base。候选不可定义 verifier 的条目选择、成功条件和版本。发布前在已合并 SHA 独立复验。
 - 所有代码执行和 fixture 在隔离环境；签发服务依据受控测试控制器的结构化结果签发，任何缺失、超时、失败和证据无法验证均不得 success。保护 App 身份之外还要测试候选伪造结果、篡改受信路径和直接向 main 推送。仓主仍能修改规则，变更审计和独立信任域决定承诺。
-- Issue 标签仅用于展示。调度器校验批准者、批准正文摘要、允许工具和范围。使用事务型租约、心跳及递增 fencing epoch，状态由机器对 Issue ID 与分支串行认领。交接时记录 Issue、base/HEAD SHA、分支、测试结果、待办和租约；新机 fetch、验证再接手。调度器再检查 epoch 才接受写入。
+- Issue 标签不替代审批。调度器先校验 Issue 类型、契约版本和必填字段，再校验批准者、批准正文摘要、允许工具和范围；`ai:ready` 必须由调度器在批准记录通过后设置，不能由执行者自行添加。使用事务型租约、心跳及递增 fencing epoch，状态由机器对 Issue ID 与分支串行认领。交接时记录 Issue、base/HEAD SHA、分支、测试结果、待办和租约；新机 fetch、验证再接手。调度器再检查 epoch 才接受写入。
 - 配置变更和涉及 Vault、许可、供应链、发布的 PR 走维护者显式授权。未授权时只停留候选。普通测试、修复、复核可自动；测试代理根据验收定义先写用例并与实现并行。GitHub Actions 不在带秘密的特权事件中检出候选代码。 [Actions 安全用法](https://docs.github.com/en/actions/reference/security/secure-use) · [构建溯源](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
 ## 部署与变更
