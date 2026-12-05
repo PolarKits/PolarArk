@@ -8,3 +8,4 @@
 
 - 遵守 [文件骨架与命名规范](planning/10-repository-layout.md) 和 [GitHub Issue 与 Milestone 规范](planning/09-github-issues.md)。
 - 临时分析、模型输出、验证日志和反复生成的报告放在仓库外。已有正式文档能承载的结论直接更新来源文件。
+- 根 `README.md` 面向项目读者，维护项目介绍、当前里程碑、已验证进展和必要入口。完成态以 GitHub Issue、发布或 CI 证据为准。开发步骤、详细设计和操作手册写入对应文档。

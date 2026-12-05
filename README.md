@@ -1,28 +1,21 @@
 # PolarArk · 极地方舟
 
-本地优先的跨平台运维与数据工作台。以资产为中心管理数据库、远程会话、文件、隧道、笔记和凭据。
+**一个以资产为中心的本地优先运维工作台。** 在同一个地方查看数据库、打开远程会话、管理文件，并把笔记、隧道和访问策略关联到对应资产。
 
-- [产品、技术与发布规划](planning/README.md)
-- [治理引导与 Issue 种子](governance/README.md)
+PolarArk 采用 Rust 核心与 Flutter 界面。产品计划覆盖 Windows、macOS、Linux、iOS 和 Android，支持需要时通过 PolarArk Server 同步和协作。
 
-## 开发
+## 产品方向
 
-工具链固定为 Rust 1.100.1 与 Flutter 3.50.2。目录职责与命名见 [仓库骨架](planning/10-repository-layout.md)。
+- **数据工作台** · 首批对接 PostgreSQL 和 SQLite，逐步提供大表浏览、ER 图和迁移。
+- **运维连接** · 从 SSH 和 SFTP 起步，逐步加入远程桌面、文件协议和可复用的资产隧道。
+- **资产与安全** · 统一管理资产、笔记与加密 Vault，规划跨设备恢复、密文同步和受控的 AI 操作。
 
-| 目录 | 内容 |
+## 项目进度
+
+| 阶段 | 进度 |
 | --- | --- |
-| `apps/desktop`、`apps/mobile`、`apps/shared` | Flutter 桌面、移动入口与共用界面 |
-| `apps/server`、`apps/runner` | Rust 服务与独立执行入口 |
-| `crates`、`adapters` | 领域边界、协议与平台适配器 |
-| `packaging`、`tests` | 发布渠道、集成测试、夹具与兼容验证 |
-| `planning`、`governance` | 项目设计、Issue 路线图和 GitHub 引导 |
+| [M00 · 治理与安全设计](https://github.com/PolarKits/PolarArk/milestone/1) | **进行中。** Rust 工作区、Flutter 桌面与移动入口、基础合并门禁已建立。Linux 调试构建和界面启动测试已通过 CI。Vault 威胁模型和独立验证流程仍在验收。 |
+| M01–M02 · 数据通路与 Vault | **规划中。** 验证桌面交互与大表性能，落实 Vault、资产模型和恢复。 |
+| M03–M04 · 首批连接与查询 | **规划中。** 交付 SSH/SFTP 和 PostgreSQL/SQLite 工作台。 |
 
-```sh
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-(cd apps/shared && flutter pub get && flutter test)
-(cd apps/desktop && flutter pub get && flutter run -d linux)
-```
-
-当前交付为可构建的界面和应用骨架。Vault、驱动、Rust/Dart 业务桥接和发布包按 [路线图](planning/04-roadmap.md) 进入各自的 Issue。
+[查看路线图](planning/04-roadmap.md) · [查看当前 Issues](https://github.com/PolarKits/PolarArk/issues) · [开发手册](docs/runbooks/development.md)
