@@ -12,8 +12,8 @@
 ## 每次启动
 
 1. 从仓库根目录读取 `AGENTS.md` 和目标路径适用的说明。核对 `git status --short --branch`、远程基线、当前分支和未提交改动。Claude Code 与 Gemini CLI 的入口文件均导入本页。
-2. 定位明确指定或已获授权派发的 GitHub Issue。读取正文、评论、里程碑、Blocked by、关联 PR 与交接证据。任务编号可用 `gh issue view <编号> --comments` 确认。没有明确任务时，查看当前里程碑的可执行项与阻塞；按已获授权的优先级继续，缺少关键决策时说明阻塞。
-3. 在独立 worktree 确认目标基线，按 Issue 写清范围、实现步骤、验证方式与候选 SHA。需要阶段背景时读 [交付路线图](docs/planning/04-roadmap.md)，需要本地命令时读 [开发手册](docs/runbooks/development.md)。
+2. 定位明确指定或已获授权派发的 GitHub Issue。读取正文、评论、里程碑、Blocked by、关联 PR 与交接证据。任务编号可用 `gh issue view <编号> --comments` 确认。核对 Issue 类型、契约版本和 `ai:ready` 授权；缺少必填字段时停止并请求维护者补全，批准记录只能由维护者填写，执行者不得自行授权或派发。没有明确任务时，查看当前里程碑的可执行项与阻塞；按已获授权的优先级继续，缺少关键决策时说明阻塞。
+3. 在独立 worktree 确认目标基线，按 Issue 写清范围、实现步骤、验证方式与候选 SHA。需要校验 Issue 正文时运行 `python3 tools/governance/check_issue.py --type <Feature|Bug|Task|Milestone> <文件>`；自动派发前加 `--ai-ready`。需要阶段背景时读 [交付路线图](docs/planning/04-roadmap.md)，需要本地命令时读 [开发手册](docs/runbooks/development.md)。
 4. 将命令、环境、结果、候选 SHA 与剩余事项写入工作允许的 Issue 或 PR，换机时交接这些信息。完成态由独立 QA 与 CI 证据支持，按阶段更新 GitHub 和 README 的已验证进展。
 
 ## 项目边界

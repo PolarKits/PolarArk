@@ -1,25 +1,116 @@
 name: 工程或验证任务
-description: 用于实现、独立 QA、维护与 ADR。
+description: 用于实现、独立 QA、安全评审、ADR、维护和发布，并固定交付物与 AI 执行边界。
 type: Task
 body:
   - type: textarea
+    id: contract
+    attributes:
+      label: 契约标记
+      description: 保留此标记；它用于校验 Issue 类型和契约版本。
+      value: "<!-- polarark-issue-contract:v1 kind=task -->"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 目标
+      description: 说明任务完成后的可观察结果，以及它服务于哪个 Issue 或里程碑。
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: 任务角色
+      description: 角色用于派发和独立复核，不替代原生 Issue Type。
+      options:
+        - 实现
+        - 独立 QA
+        - 安全评审
+        - ADR
+        - 维护
+        - 发布
+        - 待确认
+    validations:
+      required: true
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: 交付物
+      description: 列出代码、文档、测试向量、报告或其他可检查产物，避免只写“完成”。
+    validations:
+      required: true
+  - type: textarea
     id: scope
     attributes:
-      label: 目标、范围与依赖
-      description: 注明实现或验证角色，链接阶段、依赖及权限影响。
+      label: 范围与非目标
+      description: 明确包含与排除项，列出受影响的数据、权限和兼容边界。
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖
+      description: 链接阶段跟踪、Blocked by、前置 Issue、ADR 或外部条件；没有则写“无”。
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 环境
+      description: 记录平台、版本、渠道、架构、权限、数据集和工具链；不适用项写明原因。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现或执行步骤
+      description: 编号列出实现或验证步骤、命令和夹具；只包含脱敏信息。
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: 验收步骤与预期
-      description: 说明夹具、环境、动作、失败恢复和通过条件。
+      label: 预期与验收
+      description: 使用 - [ ] 列出可观察的通过条件，并覆盖失败、取消和恢复等适用负例。
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
-      label: 证据与回退
-      description: 指定证据位置、候选 SHA 和适用回退策略。
+      label: 证据
+      description: 填写候选 SHA、基线 SHA、环境、命令、预期、实际和证据链接；未知项写“待填”。
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: 风险、权限与回退
+      description: 说明数据/权限影响、风险等级、回退或补偿；不可逆操作必须给出审计和补偿。
+    validations:
+      required: true
+  - type: textarea
+    id: approval
+    attributes:
+      label: 批准记录
+      description: 未批准时写“未批准”；批准后使用 @GitHub 登录，并填写范围、工具/环境、ISO 日期和 Issue/PR 编号或 GitHub 链接。
+      placeholder: |
+        批准者：@maintainer
+        批准范围：
+        允许工具/环境：
+        有效期：
+        批准引用：#123 或 GitHub 链接
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI 执行约束
+      description: 必须包含允许范围、禁止动作、停止条件、输出格式、派发状态五项；草稿阶段派发状态写草稿，只有维护者改为就绪。
+      placeholder: |
+        允许范围：
+        禁止动作：
+        停止条件：
+        输出格式：
+        派发状态：草稿
     validations:
       required: true

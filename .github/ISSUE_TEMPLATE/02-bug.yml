@@ -1,25 +1,108 @@
 name: 缺陷报告
-description: 记录可复现的行为缺陷。
+description: 记录可复现缺陷，固定影响、最小复现、回归范围与 AI 执行边界。
 type: Bug
 body:
   - type: textarea
+    id: contract
+    attributes:
+      label: 契约标记
+      description: 保留此标记；它用于校验 Issue 类型和契约版本。
+      value: "<!-- polarark-issue-contract:v1 kind=bug -->"
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 目标
+      description: 说明修复后的用户结果和可观察信号，不要只写“修复 Bug”。
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: 影响与频率
+      description: 说明受影响用户或功能、严重程度、出现频率和临时规避。
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与非目标
+      description: 明确修复范围、排除项和受影响的数据、权限及兼容边界。
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖
+      description: 链接前置 Issue、ADR、外部条件或 Blocked by；没有则写“无”。
+    validations:
+      required: true
+  - type: textarea
     id: environment
     attributes:
-      label: 受影响版本与环境
-      description: 含版本、平台、渠道和相关权限。
+      label: 环境
+      description: 记录受影响版本、平台、渠道、架构、权限、数据集和工具链。
     validations:
       required: true
   - type: textarea
     id: reproduction
     attributes:
-      label: 最小复现与观察结果
-      description: 写明步骤、实际和预期；仅附脱敏信息。
+      label: 复现或执行步骤
+      description: 编号列出最小复现步骤，并写明实际结果；只附脱敏信息。
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
-      label: 修复验收与回归证据
-      description: 描述可验证结果及需要覆盖的平台。
+      label: 预期与验收
+      description: 使用 - [ ] 列出修复后的可观察结果和必须通过的负例。
+    validations:
+      required: true
+  - type: textarea
+    id: regression
+    attributes:
+      label: 回归范围
+      description: 列出必须回归的平台、渠道、数据和相邻功能，说明不需要回归的部分及原因。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 证据
+      description: 填写候选 SHA、基线 SHA、环境、命令、预期、实际和证据链接；未知项写“待填”。
+    validations:
+      required: true
+  - type: textarea
+    id: risk
+    attributes:
+      label: 风险、权限与回退
+      description: 说明数据/权限影响、风险等级、回退或补偿；不可逆操作必须给出审计和补偿。
+    validations:
+      required: true
+  - type: textarea
+    id: approval
+    attributes:
+      label: 批准记录
+      description: 未批准时写“未批准”；批准后使用 @GitHub 登录，并填写范围、工具/环境、ISO 日期和 Issue/PR 编号或 GitHub 链接。
+      placeholder: |
+        批准者：@maintainer
+        批准范围：
+        允许工具/环境：
+        有效期：
+        批准引用：#123 或 GitHub 链接
+    validations:
+      required: true
+  - type: textarea
+    id: ai
+    attributes:
+      label: AI 执行约束
+      description: 必须包含允许范围、禁止动作、停止条件、输出格式、派发状态五项；草稿阶段派发状态写草稿，只有维护者改为就绪。
+      placeholder: |
+        允许范围：
+        禁止动作：
+        停止条件：
+        输出格式：
+        派发状态：草稿
     validations:
       required: true
