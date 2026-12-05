@@ -1,13 +1,14 @@
 name: 里程碑跟踪
 description: 跟踪一个原生 Milestone 的必交项、硬依赖、结项证据和延期规则。
 type: Task
+labels: ["needs:triage"]
 body:
   - type: textarea
     id: contract
     attributes:
       label: 契约标记
       description: 保留此标记；它用于校验 Issue 类型和契约版本。
-      value: "<!-- polarark-issue-contract:v1 kind=milestone-tracker -->"
+      value: "<!-- polarark-issue-contract:v2 kind=milestone-tracker -->"
     validations:
       required: true
   - type: textarea
@@ -70,7 +71,7 @@ body:
     id: evidence
     attributes:
       label: 证据
-      description: 填写候选 SHA、基线 SHA、环境、命令、预期、实际和证据链接；未知项写“待填”。
+      description: 逐项填写候选 SHA、基线 SHA、环境、命令、预期、实际、证据链接，以及已合并/发布 SHA、版本、平台/渠道矩阵、批准、剩余风险、延期项去向；未知值可写待填，结项前必须补全，不得只写完成。
     validations:
       required: true
   - type: textarea
@@ -94,9 +95,9 @@ body:
     validations:
       required: true
   - type: textarea
-    id: ai
+    id: execution
     attributes:
-      label: AI 执行约束
+      label: 执行约束
       description: 必须包含允许范围、禁止动作、停止条件、输出格式、派发状态五项；草稿阶段派发状态写草稿，只有维护者改为就绪。
       placeholder: |
         允许范围：

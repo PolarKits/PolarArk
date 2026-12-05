@@ -1,13 +1,14 @@
 name: 工程或验证任务
-description: 用于实现、独立 QA、安全评审、ADR、维护和发布，并固定交付物与 AI 执行边界。
+description: 用于实现、独立 QA、安全评审、ADR、维护和发布，并固定交付物与 执行边界。
 type: Task
+labels: ["needs:triage"]
 body:
   - type: textarea
     id: contract
     attributes:
       label: 契约标记
       description: 保留此标记；它用于校验 Issue 类型和契约版本。
-      value: "<!-- polarark-issue-contract:v1 kind=task -->"
+      value: "<!-- polarark-issue-contract:v2 kind=task -->"
     validations:
       required: true
   - type: textarea
@@ -78,7 +79,7 @@ body:
     id: evidence
     attributes:
       label: 证据
-      description: 填写候选 SHA、基线 SHA、环境、命令、预期、实际和证据链接；未知项写“待填”。
+      description: 逐项保留标签并填写候选 SHA、基线 SHA、环境、命令、预期、实际、证据链接；未知值可写待填，派发前必须补全，不得只写完成。
     validations:
       required: true
   - type: textarea
@@ -102,9 +103,9 @@ body:
     validations:
       required: true
   - type: textarea
-    id: ai
+    id: execution
     attributes:
-      label: AI 执行约束
+      label: 执行约束
       description: 必须包含允许范围、禁止动作、停止条件、输出格式、派发状态五项；草稿阶段派发状态写草稿，只有维护者改为就绪。
       placeholder: |
         允许范围：

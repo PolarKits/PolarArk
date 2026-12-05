@@ -14,8 +14,8 @@ PolarArk 采用 Rust 核心与 Flutter 界面。产品计划覆盖 Windows、mac
 
 | 阶段 | 进度 |
 | --- | --- |
-| [M00 · 治理与安全设计](https://github.com/PolarKits/PolarArk/milestone/1) | **进行中。** Rust 工作区、Flutter 桌面与移动入口、基础合并门禁已建立。Linux 调试构建和界面启动测试已通过 CI。Vault 威胁模型和独立验证流程仍在验收。 |
+| [M00 · 治理与安全设计](https://github.com/PolarKits/PolarArk/milestone/1) | **进行中。** Rust 工作区、Flutter 桌面与移动入口、基础分支保护与 GitHub Actions 聚合检查已建立。Linux 调试构建与共享 widget smoke test 已通过 CI；原生桌面/移动启动未纳入 CI。Vault 威胁模型、独立 verifier、多机租约、独立 QA 未完成。 |
 | M01–M02 · 数据通路与 Vault | **规划中。** 验证桌面交互与大表性能，落实 Vault、资产模型和恢复。 |
 | M03–M04 · 首批连接与查询 | **规划中。** 交付 SSH/SFTP 和 PostgreSQL/SQLite 工作台。 |
 
-[查看路线图](docs/planning/04-roadmap.md) · [查看当前 Issues](https://github.com/PolarKits/PolarArk/issues) · [开发手册](docs/runbooks/development.md)
+[查看路线图](docs/planning/04-roadmap.md) · [查看当前 Issues](https://github.com/PolarKits/PolarArk/issues) · [开发手册](docs/runbooks/development.md) · [安全政策](.github/SECURITY.md)

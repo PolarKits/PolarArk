@@ -1,0 +1,31 @@
+name: Governance drift
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: polarark-governance-drift
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Check local governance manifests
+        run: python3 tools/governance/roadmap.py --check-labels
+      - name: Check remote governance drift
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/governance/roadmap.py --check-remote PolarKits/PolarArk

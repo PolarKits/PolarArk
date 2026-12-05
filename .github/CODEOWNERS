@@ -1,0 +1,18 @@
+# Single-maintainer ownership map. Required code-owner review stays disabled
+# until a second trusted identity is available; see docs/planning/05-governance.md.
+/.github/ @janssenkm
+/tools/governance/ @janssenkm
+/crates/vault/ @janssenkm
+/crates/policy/ @janssenkm
+/packaging/ @janssenkm
+/Cargo.toml @janssenkm
+/Cargo.lock @janssenkm
+/apps/shared/pubspec.lock @janssenkm
+/apps/desktop/pubspec.lock @janssenkm
+/apps/mobile/pubspec.lock @janssenkm
+/docs/planning/01-security.md @janssenkm
+/docs/planning/05-governance.md @janssenkm
+/docs/planning/07-repository-topology.md @janssenkm
+/docs/planning/08-channel-security.md @janssenkm
+/docs/planning/09-github-issues.md @janssenkm
+/docs/runbooks/development.md @janssenkm

@@ -18,7 +18,7 @@ Cargo workspace 共用锁文件、lint、元数据和工具链策略。针对每
 
 - 多机只交换 PR、commit、Issue 和证据，每台独立 checkout/worktree 与可撤销身份。关键路径通知按 CODEOWNERS 配置；私密代码与生产签名依赖实际权限隔离。
 - 主仓始终产出固定名称的聚合检查，内部按影响面分流。核心、Cargo.lock、构建制度变更扩大矩阵，夜间定时全矩阵。工作流级路径过滤可能令必需检查长期 pending。厂商授权夹具和真实数据库仅进受控 runner。 [GitHub Required Status Checks](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks)
-- 治理仓保管 verifier 策略及夹具，App 私钥和发布凭据由外部密钥存储保管。普通 Codex、Claude Code 等代理没有治理仓写入权限；组织唯一所有者仍是信任根，其规则改动有记录。
+- 治理仓保管 verifier 策略及夹具，App 私钥和发布凭据由外部密钥存储保管。普通执行工具没有治理仓写入权限；组织唯一所有者仍是信任根，其规则改动有记录。
 - 保密、分发限制或外部维护者权限不同，且无法用无授权桩与外部安装解决时，才拆商业适配器。用户可自行装可授权 SDK 时，直装版可试验独立进程桥，商店版默认保持禁用。商业秘密不能靠 Cargo feature 保密。
 - Server 因产权、客户访问、托管组织或 SLA 需要独立，且已有稳定协议和兼容窗口时再拆。独立容器发布和渠道矩阵可在同仓实现。CI 变慢先做受影响构建与缓存隔离。
 - 拆分前实测旧客户端 + 新服务和反向组合，校验契约、兼容矩阵、制品溯源、授权、升级和回滚。能用稳定版 API 与自动化依赖更新解决日常跨仓改动，才迁移。
