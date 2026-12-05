@@ -8,7 +8,7 @@
 | 跟踪 Issue | 原生 Task，标题 `[跟踪] M02 · Vault 与资产底座`，记录目标、范围、硬依赖、整体验收、结项证据和延期处理。与其子 Issue 分配同一个 Milestone |
 | 子 Issue | 用户可感知功能用 Feature，可复现缺陷用 Bug，工程、QA、安全评审及 ADR 用 Task。原生 sub-issue 用于分解成果。计划稳定编号示例 `[VAULT-3] 全渠道密文迁移`，使用 GitHub Issue 编号关联 PR 和讨论 |
 | Blocked by | 用 GitHub 原生依赖表达必须先交付的前置条件。阶段依赖链接对应跟踪 Issue，阶段内公用规格可链接特定子 Issue。独立 QA 可以先开发夹具与预期，最后用候选 SHA 做验证 |
-| Labels 与身份 | 标签只表达横向属性和状态，如 `area:vault`、`risk:high`、`ai:ready`。Issue Type 表达类别，Milestone 表达交付阶段。单人组织里 assignee 记录责任归属，执行租约记录机器和工具 |
+| Labels 与身份 | 标签只表达横向属性和状态，由 [标签清单](../governance/labels.json) 统一维护。通常每个 Issue 最多一个 `area:` 标签；独立验收用 `work:qa`，高风险用 `risk:high`，已批准自动派发用 `ai:ready`。类别、完成状态及优先级分别使用 GitHub 原生类型、状态或工作板字段。Issue Type 表达类别，Milestone 表达交付阶段。单人组织里 assignee 记录责任归属，执行租约记录机器和工具 |
 
 GitHub Forms 仅在网页创建时提供结构化输入，API 和事后编辑也要由调度器校验。原生 Blocked by 展示关系，调度器在认领和状态推进时读取依赖、冻结验收摘要并核对批准。Milestone 进度是 GitHub 的完成统计，项目收尾需要独立 QA 与验收证据。 [GitHub Milestones](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/about-milestones) · [Sub-issues](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/adding-sub-issues) · [Issue Dependencies](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/creating-issue-dependencies) · [Issue Forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms)
 

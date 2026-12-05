@@ -1,6 +1,6 @@
 # 文件骨架与命名规范
 
-采用产品主仓内的 Cargo workspace。当前只提交实际存在的治理与规划文件。下面是按里程碑逐步建立的目录，首个代码落点随对应 Issue 创建。仓库里同一信息有唯一维护位置。根 README 负责导航，架构决策、规划、接口契约和操作手册各自引用原始定义。
+采用产品主仓内的 Cargo workspace。基础骨架提供真实可构建入口与工作区。尚无实现的目录以空目录标记保留，代码随对应 Issue 进入。仓库里同一信息有唯一维护位置。根 README 负责导航，架构决策、规划、接口契约和操作手册各自引用原始定义。
 
 ```text
 .
@@ -9,12 +9,13 @@
 │   ├── workflows/
 │   └── pull_request_template.md
 ├── AGENTS.md
-├── Cargo.toml                         # Rust 代码首次落地时建立
+├── Cargo.toml                         # Rust workspace
 ├── Cargo.lock
 ├── README.md
 ├── apps/
 │   ├── desktop/                       # 桌面壳、应用入口和组合根
 │   ├── mobile/                        # 移动壳和桥接
+│   ├── shared/                        # Flutter 共用 UI
 │   ├── server/                        # API、同步和团队控制面
 │   └── runner/                        # 独立运行的受权执行器
 ├── crates/                            # 与宿主和厂商实现隔离的 Rust 核心

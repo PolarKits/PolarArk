@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+
+/target/
+
+.dart_tool/
+/apps/*/build/
