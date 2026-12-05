@@ -8,7 +8,9 @@
 │   ├── ISSUE_TEMPLATE/
 │   ├── workflows/
 │   └── pull_request_template.md
-├── AGENTS.md
+├── AGENTS.md                          # 共用项目规则
+├── CLAUDE.md                          # Claude Code 入口
+├── GEMINI.md                          # Gemini CLI 入口
 ├── Cargo.toml                         # Rust workspace
 ├── Cargo.lock
 ├── README.md
@@ -39,9 +41,10 @@
 │   ├── adr/                           # 已批准的不可变决策记录
 │   ├── architecture/                  # 已实现设计
 │   ├── interfaces/                    # 版本化格式、API、能力表
+│   ├── planning/                      # 项目规划
 │   └── runbooks/                      # 可执行运维与发布手册
-├── governance/                        # 主仓引导与本地校验，策略签发在独立仓
-└── planning/                          # 项目规划与研究记录
+└── tools/
+    └── governance/                    # GitHub 引导、Issue 导入与本地校验
 ```
 
 ## 命名规则
@@ -49,11 +52,11 @@
 | 对象 | 规则 | 示例 |
 | --- | --- | --- |
 | 目录和通用文件 | 小写 ASCII kebab-case。语言、平台或工具约定有专用名字时按该标准 | `adapters/db/sql-server/`、`docs/interfaces/vault-envelope.md`、`.github/workflows/release-desktop.yml` |
-| 根约定文件 | 保留工具和生态识别的名称 | `README.md`、`AGENTS.md`、`Cargo.toml`、`Cargo.lock`、`LICENSE` |
+| 根约定文件 | 保留工具和生态识别的名称 | `README.md`、`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`Cargo.toml`、`Cargo.lock`、`LICENSE` |
 | Rust | package `polarark-<角色或模块>`，内部 use 名、模块、函数、文件用 snake_case；类型 UpperCamelCase；常量 SCREAMING_SNAKE_CASE。适配器包按领域命名 | `polarark-vault`、`polarark-db-postgres`、`key_envelope.rs`、`VaultFormatVersion` |
 | Dart | package、目录、文件 snake_case，类型 UpperCamelCase，成员 lowerCamelCase。生成物用标准后缀 | `polarark_mobile`、`vault_session.dart`、`vault_session.g.dart` |
 | 平台原生文件 | 官方构建工具规定的文件名和目录优先 | `Info.plist`、`AndroidManifest.xml`、`build-profile.json5` |
-| ADR 与规划 | ADR 编号固定四位，规划文件按现有两位数字前缀，使用英文短标题。已接受 ADR 的重大修订新建记录并链接 | `docs/adr/0001-vault-format.md`、`planning/08-channel-security.md` |
+| ADR 与规划 | ADR 编号固定四位，规划文件按现有两位数字前缀，使用英文短标题。已接受 ADR 的重大修订新建记录并链接 | `docs/adr/0001-vault-format.md`、`docs/planning/08-channel-security.md` |
 | 数据与协议 | Rust、同步文档、JSON/SQL 按其契约分层；新 JSON 与 SQL 字段用 snake_case。现有字段改名需要版本与兼容策略 | `asset_id`、`vault_epoch`、`schema_version` |
 | 生成物和夹具 | 生成器与源定义相邻或清楚链接。生成文件按工具标准命名。测试夹具按域、版本、场景组织 | `tests/fixtures/vault/v1/wrong-password/` |
 | Git 分支与标签 | 采用短 ASCII 标识。分支绑定原生 Issue 号；不同制品使用组件版本。安全格式版本独立于应用发布 | `issue/123-vault-recovery`、`desktop-v0.3.0`、`server-v0.3.0` |
