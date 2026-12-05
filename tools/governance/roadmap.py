@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-PLANNING = Path(__file__).resolve().parents[1] / "planning"
+PLANNING = Path(__file__).resolve().parents[2] / "docs" / "planning"
 
 
 def rows(filename, prefix, columns):

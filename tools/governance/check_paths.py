@@ -7,9 +7,9 @@ from pathlib import PurePosixPath
 PORTABLE = re.compile(r"[A-Za-z0-9_.@-]+")
 RESERVED = re.compile(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", re.IGNORECASE)
 ROOT = {".github", ".gitignore", ".gitattributes", ".editorconfig", "README.md",
-        "AGENTS.md", "LICENSE", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".fvmrc", "apps", "crates",
-        "adapters", "docs", "governance", "packaging", "planning", "tests"}
-LINTED = {"planning", "governance", "docs"}
+        "AGENTS.md", "CLAUDE.md", "GEMINI.md", "LICENSE", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".fvmrc", "apps", "crates",
+        "adapters", "docs", "packaging", "tests", "tools"}
+LINTED = {"docs", "tools"}
 
 
 def find_errors(paths):
@@ -35,7 +35,7 @@ def find_errors(paths):
                 separator = "_" if part.endswith(".py") else "-"
                 if not re.fullmatch(rf"[a-z0-9]+(?:{separator}[a-z0-9]+)*(?:\.[a-z0-9]+)*", part):
                     yield f"{name}: unexpected file or directory naming"
-        if parts and parts[0] == "planning" and path.suffix == ".md" and path.name != "README.md":
+        if parts[:2] == ("docs", "planning") and path.suffix == ".md" and path.name != "README.md":
             if not re.fullmatch(r"\d{2}-[a-z][a-z0-9-]+\.md", path.name):
                 yield f"{name}: planning Markdown needs a two-digit prefix"
         if parts[:2] == ("docs", "adr") and path.suffix == ".md" and path.name != "README.md":

@@ -25,6 +25,6 @@ GitHub App 是签发身份，worker 是执行位置，两者配合。保留规�
 
 ## 部署与变更
 
-- 基础 Ruleset 强制 PR、squash、当前提交的来源绑定检查及无常设 bypass。只读 Actions token 不允许自动批准 PR。部署样板及命令见 [治理引导](../governance/README.md)。
+- 基础 Ruleset 强制 PR、squash、当前提交的来源绑定检查及无常设 bypass。只读 Actions token 不允许自动批准 PR。部署样板及命令见 [治理引导](../../tools/governance/README.md)。
 - 独立 App 先验证来源绑定、失败、过期回执、候选篡改验收基线和目前 SHA 可合并，再加入正式必需检查。验证候选代码不得接触签发私钥，发布从受保护提交另行构建和验签。
 - 一次性审计、试验日志和模型意见保存在仓库外，交付所需证据链接到对应 Issue 或 Actions 运行。

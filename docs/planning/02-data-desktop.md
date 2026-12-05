@@ -1,6 +1,6 @@
 # PolarArk 数据工作台与桌面技术选型
 
-已接受的框架与语言边界见 [ADR 0001](../docs/adr/0001-flutter-and-rust.md)。
+已接受的框架与语言边界见 [ADR 0001](../adr/0001-flutter-and-rust.md)。
 ## Flutter 与 Rust 的职责
 
 Windows、macOS、Linux 桌面及 Android、iOS/iPadOS 使用 Flutter 界面。Rust 负责协议、查询和结果批、金库、加密同步与审计。Flutter 负责视口、输入、交互、主题与无障碍。通过版本化 FFI 传递命令、取消句柄、批引用或有界二进制数据，查询热路径按批跨边界。移动端可复用国际化资源与主题 token，按设备选择交互和发布能力。 [Flutter 桌面](https://docs.flutter.dev/platform-integration/desktop) · [Flutter 支持平台](https://docs.flutter.dev/reference/supported-platforms)
