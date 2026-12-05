@@ -69,6 +69,62 @@ class TriageDecisionTests(unittest.TestCase):
         self.assertNotIn("needs:triage", decision.remove_labels)
         self.assertFalse(any(label.startswith("area:") for label in decision.add_labels))
 
+    def test_closed_invalid_issue_is_ignored_without_mutations(self):
+        validator = mock.Mock(side_effect=AssertionError("validator must not run"))
+        subject = issue(
+            body="legacy Issue without a contract marker",
+            labels=["contract:invalid", "dispatch:ready", "ai:ready"],
+        )
+        subject["state"] = "closed"
+        decision = triage_issue.evaluate_issue(
+            subject, actor="maintainer", validator=validator, action="typed"
+        )
+        self.assertTrue(decision.ignored)
+        self.assertEqual(decision.add_labels, ())
+        self.assertEqual(decision.remove_labels, ())
+        self.assertIsNone(decision.comment)
+        self.assertFalse(decision.dispatch_ready_rejected)
+        validator.assert_not_called()
+
+        calls = []
+        triage_issue.apply_decision("PolarKits/PolarArk", 17, decision, [], api=lambda *args, **kwargs: calls.append((args, kwargs)))
+        self.assertEqual(calls, [])
+
+    def test_reopened_invalid_issue_is_triaged(self):
+        subject = issue(body="not a contract")
+        subject["state"] = "open"
+        decision = triage_issue.evaluate_issue(
+            subject, actor="maintainer", action="reopened"
+        )
+        self.assertFalse(decision.ignored)
+        self.assertFalse(decision.valid)
+        self.assertEqual(decision.add_labels, ("contract:invalid",))
+        self.assertEqual(decision.remove_labels, ())
+        self.assertIn("Issue contract validation failed", decision.comment)
+
+    def test_closed_valid_issue_does_not_change_labels_or_comment(self):
+        subject = issue(labels=["contract:invalid", "dispatch:ready"])
+        subject["state"] = "closed"
+        decision = triage_issue.evaluate_issue(subject, actor="maintainer", action="edited")
+        self.assertTrue(decision.ignored)
+        self.assertEqual(decision.add_labels, ())
+        self.assertEqual(decision.remove_labels, ())
+        self.assertIsNone(decision.comment)
+
+        calls = []
+
+        def api(endpoint, **kwargs):
+            calls.append((endpoint, kwargs))
+
+        triage_issue.apply_decision(
+            "PolarKits/PolarArk",
+            17,
+            decision,
+            [{"id": 99, "body": "<!-- polarark-triage:v1 fingerprint=old -->\n\nold errors", "user": {"login": "github-actions[bot]"}}],
+            api=api,
+        )
+        self.assertEqual(calls, [])
+
     def test_missing_marker_and_section_are_invalid(self):
         body = valid_body().replace(contract_marker("Task"), "")
         body = body.replace("## 环境\n\n环境 内容\n\n", "")
