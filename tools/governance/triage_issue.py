@@ -513,7 +513,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--repo", help="OWNER/REPO; defaults to GITHUB_REPOSITORY")
     parser.add_argument("--actor", help="event actor login; defaults to GITHUB_ACTOR")
     parser.add_argument(
-        "--action", choices=("opened", "edited", "reopened", "labeled", "unlabeled"),
+        "--action", choices=("opened", "edited", "reopened", "labeled", "unlabeled", "typed", "untyped"),
         help="Issue event action; controls opened/reopened triage-label backfill",
     )
     parser.add_argument("--apply", action="store_true", help="apply labels and comments to GitHub")

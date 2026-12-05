@@ -137,6 +137,21 @@ def mask_html_comments(text):
     return re.sub(r"<!--.*?-->", lambda match: _blank(match.group(0)), text, flags=re.DOTALL)
 
 
+def evidence_prose(text):
+    """Hide comments and code blocks but preserve inline-code field values."""
+    text = mask_indented_code(mask_fenced_code(text))
+    return re.sub(
+        r"(?P<ticks>`+)(?P<code>.*?)(?P=ticks)|(?P<comment><!--.*?-->)",
+        lambda match: (
+            match.group("code")
+            if match.group("ticks") and "\n" not in match.group("code") and "\r" not in match.group("code")
+            else _blank(match.group(0))
+        ),
+        text,
+        flags=re.DOTALL,
+    )
+
+
 def visible_prose(text):
     """Return prose with code and HTML comments masked."""
     return mask_html_comments(mask_inline_code(mask_indented_code(mask_fenced_code(text))))
@@ -246,7 +261,7 @@ def validate_fields(kind, fields, version=CONTRACT_VERSION):
         errors.append(f"{execution_heading} duplicate field: {field}")
     if version == CONTRACT_VERSION:
         evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
-        evidence = visible_prose(fields.get("证据") or "")
+        evidence = evidence_prose(fields.get("证据") or "")
         evidence_values, evidence_duplicates = labeled_values(evidence, evidence_fields)
         for field in evidence_fields:
             if not evidence_values[field]:
@@ -299,7 +314,7 @@ def _validate_dispatch(body, kind, sections):
         if PLACEHOLDER_RE.search(content):
             errors.append(f"--dispatch-ready section contains unresolved placeholder: {heading}")
     evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
-    evidence = visible_prose(sections.get("证据") or "")
+    evidence = evidence_prose(sections.get("证据") or "")
     evidence_values, _ = labeled_values(evidence, evidence_fields)
     for field in evidence_fields:
         if unresolved_evidence_value(field, evidence_values[field]):

@@ -139,6 +139,28 @@ class TriageDecisionTests(unittest.TestCase):
         self.assertEqual(decision.remove_labels, ("dispatch:ready",))
         self.assertIn("Automatic dispatch is not enabled", decision.comment)
 
+    def test_type_changes_revalidate_and_clear_or_restore_invalid_label(self):
+        for action in ("typed", "untyped"):
+            with self.subTest(action=action):
+                invalid = triage_issue.evaluate_issue(
+                    issue(native_type="Bug", labels=["contract:invalid"]),
+                    actor="maintainer", action=action,
+                )
+                self.assertFalse(invalid.valid)
+                fixed = triage_issue.evaluate_issue(
+                    issue(labels=["contract:invalid"]), actor="maintainer", action=action
+                )
+                self.assertTrue(fixed.valid)
+                self.assertEqual(fixed.remove_labels, ("contract:invalid",))
+                self.assertEqual(fixed.add_labels, ())
+                self.assertEqual(triage_issue.parse_args(["--input", "-", "--action", action]).action, action)
+                cleared = triage_issue.evaluate_issue(
+                    issue(native_type=None, labels=["contract:invalid"]),
+                    actor="maintainer", action=action,
+                )
+                self.assertFalse(cleared.valid)
+                self.assertEqual(cleared.add_labels, ())
+
     def test_opened_valid_issue_gets_triage_label_but_unlabeled_does_not(self):
         subject = issue()
         opened = triage_issue.evaluate_issue(subject, actor="maintainer", action="opened")
@@ -428,7 +450,7 @@ class WorkflowSecurityTests(unittest.TestCase):
 
     def test_issue_workflow_triggers_required_issue_events_only(self):
         text = self.read_workflow("issue-triage.yml")
-        self.assertRegex(text, r"(?m)^  issues:\n    types: \[opened, edited, reopened, labeled, unlabeled\]")
+        self.assertRegex(text, r"(?m)^  issues:\n    types: \[opened, edited, reopened, labeled, unlabeled, typed, untyped\]")
         self.assertNotIn("pull_request", text)
         self.assertNotIn("issue_comment", text)
 

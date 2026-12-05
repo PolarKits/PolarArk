@@ -538,6 +538,43 @@ class IssueContractTests(unittest.TestCase):
         body = body.replace("候选 SHA：已记录", "候选 SHA：已记录\n候选 SHA：另一个")
         self.assertTrue(any("证据 duplicate field: 候选 SHA" in error for error in validate_issue(body, "Task")))
 
+    def test_inline_code_evidence_values_are_preserved_for_validation_and_dispatch(self):
+        for kind in SECTION_ORDER:
+            with self.subTest(kind=kind):
+                fields = sample_fields(kind)
+                evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
+                values = {field: f"{field}-value" for field in evidence_fields}
+                values["命令"] = "python3 -m unittest discover -s tools/governance"
+                values["候选 SHA"] = "503d943d9d91472d442e126f49caf3e3710f1540"
+                values["实际"] = "`literal` backtick value"
+                fields["证据"] = "\n".join(f"{field}：``{values[field]}``" for field in evidence_fields)
+                body = render_issue(kind, fields)
+                self.assertEqual(validate_issue(body, kind), [])
+                self.assertEqual(validate_issue(body, kind, dispatch_ready=True), [])
+
+    def test_inline_code_does_not_hide_unresolved_evidence_placeholders(self):
+        fields = sample_fields("Task")
+        fields["证据"] = fields["证据"].replace("命令：已记录", "命令：`待填`")
+        errors = validate_issue(render_issue("Task", fields), "Task", dispatch_ready=True)
+        self.assertTrue(any("证据 missing or unresolved field: 命令" in error for error in errors))
+
+    def test_hidden_code_and_comment_evidence_labels_do_not_count(self):
+        body = render_issue("Task", sample_fields("Task"))
+        hidden = "```text\n命令：not-real\n环境：not-real\n```\n<!--\n预期：not-real\n-->"
+        body = body.replace("命令：已记录\n", "").replace("环境：已记录\n", "").replace("预期：已记录\n", "")
+        body = body.replace("证据链接：已记录", f"证据链接：已记录\n{hidden}")
+        errors = validate_issue(body, "Task")
+        for field in ("命令", "环境", "预期"):
+            self.assertTrue(any(f"证据 missing or empty field: {field}" in error for error in errors))
+
+    def test_multiline_inline_code_cannot_inject_evidence_labels(self):
+        body = render_issue("Task", sample_fields("Task"))
+        body = body.replace("命令：已记录\n", "").replace("预期：已记录\n", "")
+        body = body.replace("证据链接：已记录", "证据链接：已记录\n`example\n命令：not-real\n预期：not-real\nend`")
+        errors = validate_issue(body, "Task")
+        self.assertTrue(any("证据 missing or empty field: 命令" in error for error in errors))
+        self.assertTrue(any("证据 missing or empty field: 预期" in error for error in errors))
+
     def test_dispatch_ready_rejects_unknown_evidence_value(self):
         body = render_issue("Task", sample_fields("Task"))
         body = body.replace("命令：已记录", "命令：待填")
