@@ -1,11 +1,51 @@
-[
-  {"name": "area:governance", "color": "0969da", "description": "仓库、CI、调度与开发流程"},
-  {"name": "area:security", "color": "0969da", "description": "Vault、权限、加密与安全基线"},
-  {"name": "area:database", "color": "0969da", "description": "数据库、查询、ER 与数据迁移"},
-  {"name": "area:workspace", "color": "0969da", "description": "资产、笔记、界面与国际化"},
-  {"name": "area:connectivity", "color": "0969da", "description": "远程会话、文件与隧道"},
-  {"name": "area:release", "color": "0969da", "description": "打包、签名、分发与渠道验收"},
-  {"name": "work:qa", "color": "8250df", "description": "独立验证、测试夹具或发布验收"},
-  {"name": "risk:high", "color": "b60205", "description": "需要明确风险评审与回退证据"},
-  {"name": "ai:ready", "color": "1a7f37", "description": "该 Issue 已获批准进入自动派发"}
-]
+{
+  "schema_version": 1,
+  "area_domains": {
+    "D": "area:release",
+    "REL": "area:release",
+    "GOV": "area:governance",
+    "M00": "area:governance",
+    "SEC": "area:security",
+    "VAULT": "area:security",
+    "BASE": "area:security",
+    "AI": "area:security",
+    "SYNC": "area:security",
+    "TEAM": "area:security",
+    "MSP": "area:security",
+    "RUN": "area:security",
+    "DB": "area:database",
+    "SQL": "area:database",
+    "ER": "area:database",
+    "DOC": "area:database",
+    "GIS": "area:database",
+    "IO": "area:database",
+    "MIG": "area:database",
+    "PERF": "area:database",
+    "SSH": "area:connectivity",
+    "FILE": "area:connectivity",
+    "NET": "area:connectivity",
+    "REMOTE": "area:connectivity",
+    "ASSET": "area:workspace",
+    "ID": "area:workspace",
+    "NOTE": "area:workspace",
+    "UX": "area:workspace",
+    "UI": "area:workspace",
+    "I18N": "area:workspace"
+  },
+  "work_suffixes": {
+    "-QA": "work:qa"
+  },
+  "labels": [
+    {"name": "area:governance", "color": "0969da", "description": "仓库、CI、调度与开发流程"},
+    {"name": "area:security", "color": "0969da", "description": "Vault、权限、加密与安全基线"},
+    {"name": "area:database", "color": "0969da", "description": "数据库、查询、ER 与数据迁移"},
+    {"name": "area:workspace", "color": "0969da", "description": "资产、笔记、界面与国际化"},
+    {"name": "area:connectivity", "color": "0969da", "description": "远程会话、文件与隧道"},
+    {"name": "area:release", "color": "0969da", "description": "打包、签名、分发与渠道验收"},
+    {"name": "work:qa", "color": "8250df", "description": "独立验证、测试夹具或发布验收"},
+    {"name": "risk:high", "color": "b60205", "description": "需要明确风险评审与回退证据"},
+    {"name": "needs:triage", "color": "d4c72f", "description": "等待维护者分类并校验 Issue 契约"},
+    {"name": "contract:invalid", "color": "b60205", "description": "Issue 缺少有效契约或证据字段"},
+    {"name": "dispatch:ready", "color": "1a7f37", "description": "未来协调器完成身份/引用/范围、依赖、租约与 epoch 核验后才可设置；当前禁用，人工添加会被移除，标签不授权", "rename_from": "ai:ready"}
+  ]
+}

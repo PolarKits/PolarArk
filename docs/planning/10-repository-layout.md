@@ -5,12 +5,14 @@
 ```text
 .
 ├── .github/
+│   ├── CODEOWNERS                        # 关键路径责任映射
 │   ├── ISSUE_TEMPLATE/
+│   ├── SECURITY.md                       # 私密漏洞报告与协调披露
 │   ├── workflows/
 │   └── pull_request_template.md
 ├── AGENTS.md                          # 共用项目规则
-├── CLAUDE.md                          # Claude Code 入口
-├── GEMINI.md                          # Gemini CLI 入口
+├── CLAUDE.md                          # 工具入口
+├── GEMINI.md                          # 工具入口
 ├── Cargo.toml                         # Rust workspace
 ├── Cargo.lock
 ├── README.md
@@ -59,7 +61,7 @@
 | ADR 与规划 | ADR 编号固定四位，规划文件按现有两位数字前缀，使用英文短标题。已接受 ADR 的重大修订新建记录并链接 | `docs/adr/0001-vault-format.md`、`docs/planning/08-channel-security.md` |
 | 数据与协议 | Rust、同步文档、JSON/SQL 按其契约分层；新 JSON 与 SQL 字段用 snake_case。现有字段改名需要版本与兼容策略 | `asset_id`、`vault_epoch`、`schema_version` |
 | 生成物和夹具 | 生成器与源定义相邻或清楚链接。生成文件按工具标准命名。测试夹具按域、版本、场景组织 | `tests/fixtures/vault/v1/wrong-password/` |
-| Git 分支与标签 | 采用短 ASCII 标识。分支绑定原生 Issue 号；不同制品使用组件版本。安全格式版本独立于应用发布 | `issue/123-vault-recovery`、`desktop-v0.3.0`、`server-v0.3.0` |
+| Git 分支与标签 | 采用短 ASCII 标识。分支绑定原生 Issue 号；不同制品使用组件版本。安全格式版本独立于应用发布 | `issue/123-e1-machine-a`、`desktop-v0.3.0`、`server-v0.3.0` |
 
 - Rust 模块以责任划分，`lib.rs` 暴露边界，`main.rs` 装配程序，业务代码按域命名。避免 `misc`、`utils`、`common` 兜底堆放和以日期、作者命名的生产目录。确实需要跨域公共模块时，名称描述它拥有的契约。
 - 统一 UTF-8、LF、文件末尾换行，禁用同目录大小写碰撞与尾随空格/点。第三方、平台生成、构建文件按实际规范设例外；例外写明所属工具与路径，仍校验跨平台可移植性。

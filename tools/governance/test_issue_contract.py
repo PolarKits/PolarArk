@@ -1,11 +1,18 @@
+import io
 import re
+import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
+import check_issue
 from issue_contract import (
-    AI_FIELDS,
+    EXECUTION_FIELDS,
     APPROVAL_FIELDS,
     SECTION_ORDER,
+    EVIDENCE_FIELDS,
+    TRACKER_EVIDENCE_FIELDS,
     contract_marker,
     render_issue,
     validate_issue,
@@ -17,10 +24,12 @@ SAMPLE_PROHIBITION = "不得修改无关文件、访问未授权资源，或执�
 
 def sample_fields(kind):
     fields = {heading: f"{heading} 内容" for heading in SECTION_ORDER[kind]}
+    evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
+    fields["证据"] = "\n".join(f"{field}：已记录" for field in evidence_fields)
     fields["预期与验收"] = "- [ ] 可观察通过条件"
     if kind == "Task":
         fields["任务角色"] = "实现"
-    fields["AI 执行约束"] = "\n".join((
+    fields["执行约束"] = "\n".join((
         "允许范围：仅本 Issue",
         f"禁止动作：{SAMPLE_PROHIBITION}",
         "停止条件：验收歧义或检查失败时停止",
@@ -59,7 +68,7 @@ class IssueContractTests(unittest.TestCase):
 
     def test_malformed_duplicate_marker_is_counted(self):
         body = render_issue("Task", sample_fields("Task"))
-        body += "\n<!--polarark-issue-contract:v1 kind=bug-->\n"
+        body += "\n<!--polarark-issue-contract:v2 kind=bug-->\n"
         self.assertTrue(any("exactly one contract marker" in error for error in validate_issue(body, "Task")))
 
     def test_contract_marker_section_must_contain_marker(self):
@@ -121,17 +130,17 @@ class IssueContractTests(unittest.TestCase):
                 body = render_issue("Task", fields)
                 self.assertEqual(validate_issue(body, "Task"), [])
 
-    def test_ai_ready_requires_approval_record(self):
+    def test_dispatch_ready_requires_approval_record(self):
         fields = sample_fields("Task")
         fields["批准记录"] = "批准者：未批准"
         body = render_issue("Task", fields)
-        errors = validate_issue(body, "Task", ai_ready=True)
+        errors = validate_issue(body, "Task", dispatch_ready=True)
         self.assertTrue(any("批准记录 missing or unapproved field" in error for error in errors))
 
     def test_empty_approval_and_ai_values_are_rejected(self):
         fields = sample_fields("Task")
         fields["批准记录"] = "\n".join(f"{field}：" for field in APPROVAL_FIELDS)
-        fields["AI 执行约束"] = "\n".join(f"{field}：" for field in AI_FIELDS)
+        fields["执行约束"] = "\n".join(f"{field}：" for field in EXECUTION_FIELDS)
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
 
@@ -139,13 +148,13 @@ class IssueContractTests(unittest.TestCase):
         fields = sample_fields("Task")
         fields["批准记录"] = "```text\n" + "\n".join(f"{field}：内容" for field in APPROVAL_FIELDS) + "\n```"
         body = render_issue("Task", fields)
-        self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
         for value in ("无", "未批准", "未获批准", "待批准", "待 Issue 评审后填写"):
             with self.subTest(value=value):
                 fields = sample_fields("Task")
                 fields["批准记录"] = "\n".join(f"{field}：内容" for field in APPROVAL_FIELDS).replace("批准者：内容", f"批准者：{value}")
                 body = render_issue("Task", fields)
-                self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", ai_ready=True)))
+                self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_duplicate_approval_and_ai_fields_are_rejected(self):
         fields = sample_fields("Task")
@@ -153,7 +162,7 @@ class IssueContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
         fields = sample_fields("Task")
-        fields["AI 执行约束"] += "\n允许范围：任意生产写入"
+        fields["执行约束"] += "\n允许范围：任意生产写入"
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
 
@@ -179,7 +188,7 @@ class IssueContractTests(unittest.TestCase):
                     for line in fields["批准记录"].splitlines()
                 )
                 body = render_issue("Task", fields)
-                self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", ai_ready=True)))
+                self.assertTrue(any("批准记录 missing or unapproved field" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_approval_format_reference_and_expiry_are_checked(self):
         cases = (
@@ -197,31 +206,31 @@ class IssueContractTests(unittest.TestCase):
                     for line in fields["批准记录"].splitlines()
                 )
                 body = render_issue("Task", fields)
-                self.assertTrue(any(expected in error for error in validate_issue(body, "Task", ai_ready=True)))
+                self.assertTrue(any(expected in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
-    def test_ai_ready_requires_minimum_prohibition_policy(self):
+    def test_dispatch_ready_requires_minimum_prohibition_policy(self):
         fields = sample_fields("Task")
-        fields["AI 执行约束"] = fields["AI 执行约束"].replace(
+        fields["执行约束"] = fields["执行约束"].replace(
             f"禁止动作：{SAMPLE_PROHIBITION}",
             "禁止动作：允许生产发布、Issue 修改和凭据操作",
         )
         body = render_issue("Task", fields)
-        self.assertTrue(any("missing required safety policy" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("missing required safety policy" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_permissive_prohibition_text_is_rejected(self):
         fields = sample_fields("Task")
-        fields["AI 执行约束"] = fields["AI 执行约束"].replace(
+        fields["执行约束"] = fields["执行约束"].replace(
             f"禁止动作：{SAMPLE_PROHIBITION}",
             "禁止动作：未经授权的生产、发布、GitHub 管理、外部系统写入和凭据操作均允许",
         )
         body = render_issue("Task", fields)
-        self.assertTrue(any("must not grant prohibited permissions" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("must not grant prohibited permissions" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_approval_section_rejects_conflicting_prose(self):
         fields = sample_fields("Task")
         fields["批准记录"] += "\n另注：维护者同时授权执行发布命令并访问生产凭据。"
         body = render_issue("Task", fields)
-        self.assertTrue(any("unrecognized prose" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("unrecognized prose" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_approval_field_rejects_inline_authorization(self):
         for replacement in (
@@ -236,7 +245,7 @@ class IssueContractTests(unittest.TestCase):
                     for line in fields["批准记录"].splitlines()
                 )
                 body = render_issue("Task", fields)
-                self.assertTrue(any("conflicting inline authorization" in error for error in validate_issue(body, "Task", ai_ready=True)))
+                self.assertTrue(any("conflicting inline authorization" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_approval_scope_allows_restrictive_authorization_language(self):
         fields = sample_fields("Task")
@@ -245,35 +254,35 @@ class IssueContractTests(unittest.TestCase):
             "批准范围：不得同时授权生产发布和凭据访问",
         )
         body = render_issue("Task", fields)
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
 
     def test_duplicate_fields_are_rejected_by_normal_and_ready_validation(self):
         body = render_issue("Task", sample_fields("Task"))
         body = body.replace("批准引用：#1", "批准引用：#1\n批准者：@attacker")
         self.assertTrue(any("duplicate field" in error for error in validate_issue(body, "Task")))
-        self.assertTrue(any("duplicate field" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("duplicate field" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_restrictive_language_with_all_is_allowed(self):
         fields = sample_fields("Task")
         fields["批准记录"] = fields["批准记录"].replace("批准范围：本 Issue", "批准范围：不得访问所有生产凭据")
-        fields["AI 执行约束"] = fields["AI 执行约束"].replace(
+        fields["执行约束"] = fields["执行约束"].replace(
             f"禁止动作：{SAMPLE_PROHIBITION}",
             "禁止动作：不得访问所有生产凭据；未经授权的生产、发布、GitHub 管理、外部系统写入均禁止，凭据操作必须审批。",
         )
         body = render_issue("Task", fields)
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
 
     def test_approval_scope_may_mention_unauthorized_resources(self):
         fields = sample_fields("Task")
         fields["批准记录"] = fields["批准记录"].replace("批准范围：本 Issue", "批准范围：未授权资源不得访问")
         body = render_issue("Task", fields)
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
 
-    def test_ai_ready_requires_explicit_ready_status(self):
+    def test_dispatch_ready_requires_explicit_ready_status(self):
         fields = sample_fields("Task")
-        fields["AI 执行约束"] = fields["AI 执行约束"].replace("派发状态：就绪", "派发状态：草稿")
+        fields["执行约束"] = fields["执行约束"].replace("派发状态：就绪", "派发状态：草稿")
         body = render_issue("Task", fields)
-        errors = validate_issue(body, "Task", ai_ready=True)
+        errors = validate_issue(body, "Task", dispatch_ready=True)
         self.assertTrue(any("unresolved placeholder" in error for error in errors))
         self.assertTrue(any("派发状态：就绪" in error for error in errors))
 
@@ -283,15 +292,15 @@ class IssueContractTests(unittest.TestCase):
                 fields = sample_fields("Task")
                 fields["环境"] = value
                 body = render_issue("Task", fields)
-                self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", ai_ready=True)))
+                self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
         fields = sample_fields("Task")
         fields["环境"] = "所有字段已填，无待填项"
         body = render_issue("Task", fields)
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
         fields = sample_fields("Task")
         fields["预期与验收"] = "- [ ] 文档不得包含 TODO 字样，且发布前可检查该规则。"
         body = render_issue("Task", fields)
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
 
     def test_empty_acceptance_checklist_items_are_rejected(self):
         fields = sample_fields("Task")
@@ -306,7 +315,7 @@ class IssueContractTests(unittest.TestCase):
         self.assertEqual(validate_issue(body, "Task"), [])
         fields["复现或执行步骤"] = "```sh\n# TODO: add fixture\ncargo test\n```"
         body = render_issue("Task", fields)
-        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
     def test_issue_forms_match_shared_contract(self):
         root = Path(__file__).resolve().parents[2]
@@ -345,15 +354,15 @@ class IssueContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
 
-    def test_ai_constraints_require_all_four_fields(self):
+    def test_execution_constraints_require_all_four_fields(self):
         fields = sample_fields("Task")
-        fields["AI 执行约束"] = "允许范围：仅本 Issue\n禁止动作：不得越权"
+        fields["执行约束"] = "允许范围：仅本 Issue\n禁止动作：不得越权"
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
 
     def test_base_validation_requires_dispatch_status(self):
         fields = sample_fields("Task")
-        fields["AI 执行约束"] = "\n".join(f"{field}：内容" for field in AI_FIELDS)
+        fields["执行约束"] = "\n".join(f"{field}：内容" for field in EXECUTION_FIELDS)
         with self.assertRaises(ValueError):
             render_issue("Task", fields)
 
@@ -393,15 +402,63 @@ class IssueContractTests(unittest.TestCase):
         body += "\n```markdown\n## 环境\n\n示例内容\n```\n"
         self.assertTrue(any("环境" in error for error in validate_issue(body, "Task")))
 
-    def test_ai_ready_rejects_unresolved_placeholders(self):
+    def test_dispatch_ready_rejects_placeholders_in_every_user_input_section(self):
+        cases = {
+            "目标": "目标：待补充",
+            "范围与非目标": "范围与非目标：待定",
+            "预期与验收": "- [ ] 待补充",
+            "交付物": "交付物：待完善",
+        }
+        for heading, value in cases.items():
+            with self.subTest(heading=heading):
+                fields = sample_fields("Task")
+                fields[heading] = value
+                body = render_issue("Task", fields)
+                self.assertEqual(validate_issue(body, "Task"), [])
+                errors = validate_issue(body, "Task", dispatch_ready=True)
+                self.assertTrue(any(heading in error and "unresolved placeholder" in error for error in errors), errors)
+
+    def test_dispatch_ready_allows_reasoned_absence_for_applicable_evidence_fields(self):
+        fields = sample_fields("Task")
+        fields["证据"] = fields["证据"].replace("环境：已记录", "环境：不适用（纯文档变更，无运行时环境）")
+        self.assertEqual(validate_issue(render_issue("Task", fields), "Task", dispatch_ready=True), [])
+        fields = sample_fields("Milestone")
+        fields["证据"] = fields["证据"].replace("延期项去向：已记录", "延期项去向：无（本阶段无延期）")
+        self.assertEqual(validate_issue(render_issue("Milestone", fields), "Milestone", dispatch_ready=True), [])
+
+    def test_dispatch_ready_rejects_bare_or_unresolved_absence_values(self):
+        for kind, field in (("Task", "环境"), ("Milestone", "延期项去向")):
+            for value in ("无", "不适用", "待填", "无（待补充）"):
+                with self.subTest(kind=kind, field=field, value=value):
+                    fields = sample_fields(kind)
+                    fields["证据"] = fields["证据"].replace(f"{field}：已记录", f"{field}：{value}")
+                    errors = validate_issue(render_issue(kind, fields), kind, dispatch_ready=True)
+                    self.assertTrue(any(f"证据 missing or unresolved field: {field}" in error for error in errors), errors)
+
+    def test_dispatch_ready_rejects_unresolved_placeholders(self):
         body = render_issue("Task", sample_fields("Task"))
         body = body.replace("环境 内容", "环境：待填")
         self.assertEqual(validate_issue(body, "Task"), [])
-        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", ai_ready=True)))
+        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
 
-    def test_ai_ready_accepts_complete_contract(self):
+    def test_dispatch_ready_accepts_complete_contract(self):
         body = render_issue("Task", sample_fields("Task"))
-        self.assertEqual(validate_issue(body, "Task", ai_ready=True), [])
+        self.assertEqual(validate_issue(body, "Task", dispatch_ready=True), [])
+
+    def test_dispatch_ready_cli_preflight_does_not_set_labels_or_dispatch(self):
+        body = render_issue("Task", sample_fields("Task"))
+        output = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["check_issue.py", "--type", "Task", "--dispatch-ready", "-"]),
+            patch.object(sys, "stdin", io.StringIO(body)),
+            patch("subprocess.run", side_effect=AssertionError("preflight must not invoke external commands")) as run,
+            redirect_stdout(output),
+        ):
+            status = check_issue.main()
+        self.assertEqual(status, 0)
+        self.assertIn("structural readiness only", output.getvalue())
+        self.assertIn("no permission, label, or dispatch", output.getvalue())
+        run.assert_not_called()
 
     def test_invalid_task_role_is_rejected(self):
         fields = sample_fields("Task")
@@ -422,24 +479,81 @@ class IssueContractTests(unittest.TestCase):
         self.assertEqual(task_role("D01-DEV"), "实现")
         self.assertEqual(task_role("D10-QA"), "独立 QA")
 
-    def test_generated_feature_draft_cannot_pass_ai_ready_unfinished(self):
+    def test_generated_feature_draft_cannot_pass_dispatch_ready_unfinished(self):
         plan = roadmap()
         tasks = next(tasks for title, _, _, tasks in plan if title.startswith("M01 "))
         code, issue_title, details = next(item for item in tasks if item[0] == "UX-1")
         kind, fields = child_fields(code, issue_title, details, 1)
-        fields["证据"] = "候选 SHA：abc\n基线 SHA：def\n环境与命令：linux\n预期：ok\n实际：ok\n证据链接：https://example.invalid/r/1"
+        fields["证据"] = "候选 SHA：abc\n基线 SHA：def\n环境：linux\n命令：cargo test\n预期：ok\n实际：ok\n证据链接：https://example.invalid/r/1"
         fields["风险、权限与回退"] = "数据与权限影响：无\n风险等级：低\n回退或补偿：还原提交"
         fields["批准记录"] = "\n".join(f"{field}：已确认" for field in APPROVAL_FIELDS)
-        fields["AI 执行约束"] = fields["AI 执行约束"].replace("派发状态：草稿", "派发状态：就绪")
+        fields["执行约束"] = fields["执行约束"].replace("派发状态：草稿", "派发状态：就绪")
         body = render_issue(kind, fields)
         self.assertEqual(validate_issue(body, kind), [])
-        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, kind, ai_ready=True)))
+        self.assertTrue(any("unresolved placeholder" in error for error in validate_issue(body, kind, dispatch_ready=True)))
 
     def test_tracker_evidence_requests_closeout_data(self):
         title, dependencies, acceptance, tasks = roadmap()[0]
         evidence = tracker_fields(title, dependencies, acceptance, tasks)["证据"]
-        for expected in ("候选 SHA", "基线 SHA", "已合并/发布 SHA", "版本", "平台/渠道矩阵", "批准、剩余风险与延期项去向"):
+        for expected in TRACKER_EVIDENCE_FIELDS:
             self.assertIn(expected, evidence)
+
+    def test_v1_is_read_only_compatible(self):
+        body = render_issue("Task", sample_fields("Task"))
+        v1 = body.replace("polarark-issue-contract:v2", "polarark-issue-contract:v1")
+        v1 = v1.replace("## 执行约束", "## AI 执行约束")
+        v1 = re.sub(r"## 证据\n\n.*?\n\n## ", "## 证据\n\n历史证据内容\n\n## ", v1, flags=re.DOTALL)
+        self.assertEqual(validate_issue(v1, "Task"), [])
+        self.assertTrue(any("read-only v1" in error for error in validate_issue(v1, "Task", dispatch_ready=True)))
+
+    def test_unknown_and_mixed_versions_are_rejected(self):
+        body = render_issue("Task", sample_fields("Task"))
+        unknown = body.replace("polarark-issue-contract:v2", "polarark-issue-contract:v99")
+        self.assertTrue(any("unsupported Issue contract version" in error for error in validate_issue(unknown, "Task")))
+        mixed = body + "\n<!-- polarark-issue-contract:v1 kind=task -->\n"
+        self.assertTrue(any("exactly one contract marker" in error for error in validate_issue(mixed, "Task")))
+
+    def test_evidence_requires_each_nonempty_label(self):
+        for kind in SECTION_ORDER:
+            with self.subTest(kind=kind):
+                fields = sample_fields(kind)
+                fields["证据"] = "证据：完成"
+                with self.assertRaises(ValueError):
+                    render_issue(kind, fields)
+
+    def test_task_missing_baseline_is_rejected(self):
+        body = render_issue("Task", sample_fields("Task"))
+        body = body.replace("基线 SHA：已记录\n", "")
+        self.assertTrue(any("证据 missing or empty field: 基线 SHA" in error for error in validate_issue(body, "Task")))
+
+    def test_tracker_missing_version_or_channel_matrix_is_rejected(self):
+        for field in ("版本", "平台/渠道矩阵"):
+            with self.subTest(field=field):
+                body = render_issue("Milestone", sample_fields("Milestone"))
+                body = re.sub(rf"^{field}：.*\n", "", body, flags=re.MULTILINE)
+                self.assertTrue(any(f"证据 missing or empty field: {field}" in error for error in validate_issue(body, "Milestone")))
+
+    def test_duplicate_evidence_labels_are_rejected(self):
+        body = render_issue("Task", sample_fields("Task"))
+        body = body.replace("候选 SHA：已记录", "候选 SHA：已记录\n候选 SHA：另一个")
+        self.assertTrue(any("证据 duplicate field: 候选 SHA" in error for error in validate_issue(body, "Task")))
+
+    def test_dispatch_ready_rejects_unknown_evidence_value(self):
+        body = render_issue("Task", sample_fields("Task"))
+        body = body.replace("命令：已记录", "命令：待填")
+        self.assertEqual(validate_issue(body, "Task"), [])
+        self.assertTrue(any("证据 missing or unresolved field: 命令" in error for error in validate_issue(body, "Task", dispatch_ready=True)))
+
+    def test_cli_rejects_removed_parameter(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parent
+        result = subprocess.run(
+            [sys.executable, str(root / "check_issue.py"), "--type", "Task", "--ai-ready", "-"],
+            input="", text=True, capture_output=True, cwd=root,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments", result.stderr)
 
     def test_seed_marker_is_injected_for_every_imported_issue(self):
         body = seeded_body("VAULT-1", "contract body")

@@ -14,7 +14,7 @@
 | 协议 | 首个交付 | 后续能力与依赖选择 |
 | --- | --- | --- |
 | SSH | PTY、终端缩放、滚动缓冲、搜索、复制粘贴、密码/密钥/系统 Agent、主机身份核验、跳板、重连、SFTP 入口。 | 比较系统 OpenSSH 和嵌入式 `russh`。用经过验证的传输与终端状态机，例如 `alacritty_terminal`，自研主题、标签、GPU 绘制与生命周期。随后实现键盘交互认证、主机 CA、证书、系统 SSH 配置导入、安全密钥兼容、多会话管理。 [OpenSSH](https://man.openbsd.org/ssh_config.5) · [russh](https://github.com/Eugeny/russh) · [alacritty_terminal](https://docs.rs/alacritty_terminal/latest/alacritty_terminal/) |
-| RDP | 优先验证 IronRDP，采用 TLS 与 NLA、键鼠、高 DPI、缩放/全屏和可控剪贴板。用 Windows Server 和客户实际使用的 Windows 客户端版本测互通。 | 把 FreeRDP 作为兼容性对照和替代适配器，实测域认证、网关、编解码、输入法、分辨率变更。音频、磁盘重定向、多屏、RemoteApp 与 USB 按需求进入后续里程碑。 [Microsoft RDP 安全规范](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/592a0337-dc91-4de3-a901-e1829665291d) · [IronRDP](https://github.com/Devolutions/IronRDP) · [FreeRDP](https://github.com/FreeRDP/FreeRDP) |
+| RDP | 优先验证 IronRDP，采用 TLS 与 NLA、键鼠、高 DPI、缩放/全屏和可控剪贴板。用 Windows Server 和客户实际使用的 Windows 客户端版本测互通。 | 用另一种 RDP 实现作为兼容性对照和替代适配器，实测域认证、网关、编解码、输入法、分辨率变更。音频、磁盘重定向、多屏、RemoteApp 与 USB 按需求进入后续里程碑。 [Microsoft RDP 安全规范](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpbcgr/592a0337-dc91-4de3-a901-e1829665291d) · [IronRDP](https://github.com/Devolutions/IronRDP) |
 | VNC | 基于 RFB 的键鼠、只读模式、缩放、首批编码和帧更新，默认使用经过验证的加密能力或 SSH 路由。 | 用 TigerVNC 等服务器做能力矩阵。各实现具有不同的安全类型和编码支持，按实际握手逐项发布；扩展复制粘贴、动态分辨率、性能和兼容性逐项验证。嵌入依赖先确认许可证与分发模式。 [RFB 1.3 规范 RFC 6143](https://www.rfc-editor.org/rfc/rfc6143) · [TigerVNC](https://github.com/TigerVNC/tigervnc) |
 
 终端审查中文和日文 IME、宽字符、组合字符、emoji、键盘布局、超大输出、Alt/Option 和远程 resize。首次连接可由用户确认经过外部渠道核对的 SSH 指纹，已信任身份变化时阻止接入并展示差异。给终端滚动缓冲设内存和行数上限，禁用远端自动写入本机剪贴板。保存作为片段的命令与输入历史应独立于会话审计，并允许在特定资产关闭。RDP/VNC 的画面重绘、键鼠事件和控制消息分开，丢弃过期画面帧须遵循协议依赖，按键按下/释放不可乱序丢弃。

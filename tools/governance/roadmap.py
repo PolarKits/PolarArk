@@ -4,10 +4,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
-from issue_contract import DEFAULT_AI_CONSTRAINTS, render_issue
+from issue_contract import DEFAULT_EXECUTION_CONSTRAINTS, render_issue
+from triage_issue import check_task_branch_ruleset
 
 PLANNING = Path(__file__).resolve().parents[2] / "docs" / "planning"
 
@@ -105,23 +108,83 @@ def remember(journal, entries):
     temporary.replace(journal)
 
 
-def issue_labels(code):
-    if code.endswith("-QA"):
-        return ["work:qa"]
+def label_manifest():
+    return json.loads(Path(__file__).with_name("labels.json").read_text(encoding="utf-8"))
+
+
+def managed_labels(manifest):
+    return [label for label in manifest["labels"] if label["name"].startswith(("area:", "work:"))]
+
+
+def issue_labels(code, manifest=None):
+    manifest = manifest or label_manifest()
+    for suffix, label in manifest["work_suffixes"].items():
+        if code.endswith(suffix):
+            return [label]
     domain = code.split("-")[0]
-    if domain.startswith("D") and domain[1:].isdigit() or domain == "REL":
-        return ["area:release"]
-    if domain in {"GOV", "M00"}:
-        return ["area:governance"]
-    if domain in {"SEC", "VAULT", "BASE", "AI", "SYNC", "TEAM", "MSP", "RUN"}:
-        return ["area:security"]
-    if domain in {"DB", "SQL", "ER", "DOC", "GIS", "IO", "MIG", "PERF"}:
-        return ["area:database"]
-    if domain in {"SSH", "FILE", "NET", "REMOTE"}:
-        return ["area:connectivity"]
-    if domain in {"ASSET", "ID", "NOTE", "UX", "UI", "I18N"}:
-        return ["area:workspace"]
-    return []
+    if domain.startswith("D") and domain[1:].isdigit():
+        domain = "D"
+    return [manifest["area_domains"][domain]] if domain in manifest["area_domains"] else []
+
+
+def validate_label_manifest(manifest=None):
+    """Validate label metadata and all roadmap/form references without network access."""
+    manifest = manifest or label_manifest()
+    errors = []
+    if manifest.get("schema_version") != 1:
+        errors.append("unsupported labels schema_version")
+    labels = manifest.get("labels", [])
+    names = [label.get("name") for label in labels]
+    if len(names) != len(set(names)):
+        errors.append("duplicate label name")
+    previous_names = []
+    for label in labels:
+        name = label.get("name", "")
+        if not re.fullmatch(r"[A-Za-z0-9_:.-]+", name):
+            errors.append(f"invalid label name: {name}")
+        if "rename_from" in label:
+            previous = label["rename_from"]
+            if not isinstance(previous, str) or not re.fullmatch(r"[A-Za-z0-9_:.-]+", previous):
+                errors.append(f"invalid rename_from label name: {name}")
+            else:
+                previous_names.append(previous)
+        if not re.fullmatch(r"[0-9a-fA-F]{6}", label.get("color", "")):
+            errors.append(f"invalid label color: {name}")
+        if not isinstance(label.get("description"), str) or not 1 <= len(label["description"]) <= 100:
+            errors.append(f"invalid label description length: {name}")
+        if set(label) - {"name", "color", "description", "rename_from"}:
+            errors.append(f"unknown label metadata: {name}")
+        previous = label.get("rename_from")
+        if previous and previous in names:
+            errors.append(f"rename_from must not identify a current label: {previous}")
+    if len(previous_names) != len(set(previous_names)):
+        errors.append("duplicate rename_from label name")
+    for area in set(manifest.get("area_domains", {}).values()):
+        if area not in names or not area.startswith("area:"):
+            errors.append(f"unknown area label: {area}")
+    for work in set(manifest.get("work_suffixes", {}).values()):
+        if work not in names or not work.startswith("work:"):
+            errors.append(f"unknown work label: {work}")
+    for code in [title.split()[0] for title, _, _, _ in roadmap()] + [
+        item[0] for _, _, _, items in roadmap() for item in items
+    ]:
+        for label in issue_labels(code, manifest):
+            if label not in names:
+                errors.append(f"unmapped roadmap label: {code} -> {label}")
+    root = Path(__file__).resolve().parents[2]
+    for form in sorted((root / ".github" / "ISSUE_TEMPLATE").glob("0*.yml")):
+        match = re.search(r"^labels: \[(.+)\]$", form.read_text(encoding="utf-8"), re.MULTILINE)
+        if not match:
+            errors.append(f"form missing top-level labels: {form.name}")
+            continue
+        for name in re.findall(r'"([^"]+)"', match.group(1)):
+            if name not in names:
+                errors.append(f"form references unknown label: {form.name} -> {name}")
+    return errors
+
+
+def label_payload(label):
+    return {key: label[key] for key in ("name", "color", "description")}
 
 
 def seeded_body(key, body):
@@ -129,14 +192,15 @@ def seeded_body(key, body):
 
 
 def evidence_fields():
-    return ("候选 SHA：待填\n基线 SHA：待填\n环境与命令：待填\n"
+    return ("候选 SHA：待填\n基线 SHA：待填\n环境：待填\n命令：待填\n"
             "预期：待填\n实际：待填\n证据链接：待填")
 
 
 def tracker_evidence_fields():
-    return ("候选 SHA：待填\n基线 SHA：待填\n已合并/发布 SHA：待填\n版本：待填\n"
-            "平台/渠道矩阵：待填\n环境与命令：待填\n预期：待填\n实际：待填\n"
-            "证据链接：待填\n批准、剩余风险与延期项去向：待填")
+    return ("候选 SHA：待填\n基线 SHA：待填\n环境：待填\n命令：待填\n"
+            "预期：待填\n实际：待填\n证据链接：待填\n"
+            "已合并/发布 SHA：待填\n版本：待填\n平台/渠道矩阵：待填\n"
+            "批准：待填\n剩余风险：待填\n延期项去向：待填")
 
 
 def approval_fields():
@@ -144,7 +208,7 @@ def approval_fields():
             "有效期：无\n批准引用：无")
 
 
-DRAFT_AI_CONSTRAINTS = DEFAULT_AI_CONSTRAINTS
+DRAFT_EXECUTION_CONSTRAINTS = DEFAULT_EXECUTION_CONSTRAINTS
 
 
 def risk_fields():
@@ -181,7 +245,7 @@ def tracker_fields(title, dependencies, acceptance, tasks):
         "证据": tracker_evidence_fields(),
         "风险、权限与回退": risk_fields(),
         "批准记录": approval_fields(),
-        "AI 执行约束": DRAFT_AI_CONSTRAINTS,
+        "执行约束": DRAFT_EXECUTION_CONSTRAINTS,
     }
 
 
@@ -198,7 +262,7 @@ def child_fields(code, issue_title, details, parent_number):
         "证据": evidence_fields(),
         "风险、权限与回退": risk_fields(),
         "批准记录": approval_fields(),
-        "AI 执行约束": DRAFT_AI_CONSTRAINTS,
+        "执行约束": DRAFT_EXECUTION_CONSTRAINTS,
     }
     if kind == "Feature":
         fields["用户场景与交互"] = f"待补充：用户可感知结果：{issue_title}。实现前补充具体交互、入口和错误状态。"
@@ -209,16 +273,173 @@ def child_fields(code, issue_title, details, parent_number):
     return kind, fields
 
 
-def sync_labels(base):
-    manifest = Path(__file__).with_name("labels.json")
-    expected = json.loads(manifest.read_text())
+def sync_labels(base, manifest=None):
+    manifest = manifest or label_manifest()
+    errors = validate_label_manifest(manifest)
+    if errors:
+        raise ValueError("Invalid label manifest: " + "; ".join(errors))
     remote = {label["name"]: label for label in gh(f"{base}/labels?per_page=100")}
-    for label in expected:
+    for label in manifest["labels"]:
+        previous_name = label.get("rename_from")
+        if not previous_name or previous_name not in remote:
+            continue
+        if label["name"] in remote:
+            raise ValueError(f"Label rename is ambiguous; both {previous_name} and {label['name']} exist")
+        associated = gh(f"{base}/issues?labels={quote(previous_name, safe='')}&state=all&per_page=100")
+        if associated:
+            raise ValueError(f"Label rename is blocked; {previous_name} has associated issues")
+    for label in manifest["labels"]:
+        previous_name = label.get("rename_from")
         previous = remote.get(label["name"])
-        if previous is None:
-            gh(f"{base}/labels", "POST", label)
-        elif any(previous.get(key) != value for key, value in label.items()):
-            gh(f"{base}/labels/{label['name']}", "PATCH", label)
+        payload = label_payload(label)
+        if previous_name and previous_name in remote:
+            gh(f"{base}/labels/{quote(previous_name, safe='')}", "PATCH", {**payload, "new_name": label["name"]})
+        elif previous is None:
+            gh(f"{base}/labels", "POST", payload)
+        elif any(previous.get(key) != value for key, value in payload.items()):
+            gh(f"{base}/labels/{quote(label['name'], safe='')}", "PATCH", payload)
+
+
+def stale_managed_labels(existing, desired, manifest=None):
+    manifest = manifest or label_manifest()
+    managed = {label["name"] for label in managed_labels(manifest)}
+    managed.update(label["rename_from"] for label in managed_labels(manifest) if label.get("rename_from"))
+    return sorted((set(existing) & managed) - set(desired))
+
+
+def reconcile_issue_labels(base, number, desired, existing):
+    stale = stale_managed_labels(existing, desired)
+    if stale:
+        for name in stale:
+            gh(f"{base}/issues/{number}/labels/{quote(name, safe='')}", "DELETE")
+    missing = [label for label in desired if label not in existing]
+    if missing:
+        gh(f"{base}/issues/{number}/labels", "POST", {"labels": missing})
+
+
+EXPECTED_REPOSITORY_SETTINGS = {
+    "allow_squash_merge": True,
+    "allow_merge_commit": False,
+    "allow_rebase_merge": False,
+    "delete_branch_on_merge": True,
+    "allow_auto_merge": False,
+}
+EXPECTED_ACTIONS_PERMISSIONS = {
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": False,
+}
+
+
+def drift_errors(expected, actual, path=""):
+    """Compare declared policy while ignoring response-only default parameters."""
+    errors = []
+    if isinstance(expected, dict):
+        if not isinstance(actual, dict):
+            return [f"{path or 'value'} type mismatch"]
+        for key, value in expected.items():
+            errors.extend(drift_errors(value, actual.get(key), f"{path}.{key}" if path else key))
+    elif isinstance(expected, list):
+        if expected != actual:
+            errors.append(path or "value")
+    elif expected != actual:
+        errors.append(path or "value")
+    return errors
+
+
+def check_remote(
+    repo, *, include_admin=False, require_full_ruleset=False, warnings=None
+):
+    """Read-only drift check for token-readable resources and optional admin policy."""
+    base = f"repos/{repo}"
+    errors = []
+    warnings = warnings if warnings is not None else []
+    strict_rulesets = include_admin or require_full_ruleset
+    manifest = label_manifest()
+    remote = {label["name"]: label for label in gh(f"{base}/labels?per_page=100")}
+    expected_names = {label["name"] for label in manifest["labels"]}
+    for label in manifest["labels"]:
+        previous_name = label.get("rename_from")
+        if previous_name and previous_name in remote and label["name"] in remote:
+            errors.append(f"ambiguous label rename: {previous_name} and {label['name']} both exist")
+        current = remote.get(label["name"])
+        if current is None:
+            errors.append(f"missing remote label: {label['name']}")
+        elif current.get("archived_at") is not None:
+            errors.append(f"remote label is archived: {label['name']}")
+        elif any(current.get(key) != value for key, value in label_payload(label).items()):
+            errors.append(f"remote label metadata drift: {label['name']}")
+    allowed_previous = {label["rename_from"] for label in manifest["labels"] if label.get("rename_from")}
+    for name in remote.keys() - expected_names - allowed_previous:
+        errors.append(f"extra remote label: {name}")
+    for name in allowed_previous & remote.keys():
+        errors.append(f"remote label rename pending: {name}")
+
+    expected_ruleset = json.loads(Path(__file__).with_name("main-ruleset.json").read_text(encoding="utf-8"))
+    rulesets = gh(f"{base}/rulesets?per_page=100")
+    matched = False
+    for ruleset in rulesets:
+        detail = gh(f"{base}/rulesets/{ruleset['id']}")[0]
+        if detail.get("name") != expected_ruleset["name"]:
+            continue
+        matched = True
+        for key in ("target", "enforcement", "bypass_actors", "conditions"):
+            if key == "bypass_actors" and key not in detail:
+                message = "remote ruleset bypass actors unverified with this credential"
+                if strict_rulesets:
+                    errors.append(message)
+                else:
+                    warnings.append(message)
+            elif detail.get(key) != expected_ruleset[key]:
+                errors.append(f"remote ruleset drift: {key}")
+        actual_rules = {rule["type"]: rule for rule in detail.get("rules", [])}
+        expected_types = {rule["type"] for rule in expected_ruleset["rules"]}
+        if set(actual_rules) != expected_types:
+            errors.append("remote ruleset drift: rules")
+        for rule in expected_ruleset["rules"]:
+            for path in drift_errors(rule, actual_rules.get(rule["type"], {}), f"rules.{rule['type']}"):
+                errors.append(f"remote ruleset drift: {path}")
+    if not matched:
+        errors.append(f"missing remote ruleset: {expected_ruleset['name']}")
+
+    errors.extend(check_task_branch_ruleset(
+        repo,
+        api=lambda endpoint, **_: gh(endpoint),
+        require_full_ruleset=strict_rulesets,
+        warnings=warnings,
+    ))
+
+    settings_path = Path(__file__).with_name("repository-settings.json")
+    settings = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else None
+    repository_policy = settings["repository"] if settings else EXPECTED_REPOSITORY_SETTINGS
+    actions_policy = settings["actions"] if settings else EXPECTED_ACTIONS_PERMISSIONS
+    repository = gh(base)[0]
+    for key, value in repository_policy.items():
+        if repository.get(key) != value:
+            errors.append(f"remote repository setting drift: {key} expected {value!r}, got {repository.get(key)!r}")
+    if include_admin:
+        permissions = {}
+        general_permissions = {}
+        admin_unverified = False
+        for endpoint in (f"{base}/actions/permissions/workflow", f"{base}/actions/permissions"):
+            try:
+                result = gh(endpoint)[0]
+            except subprocess.CalledProcessError:
+                admin_unverified = True
+                continue
+            if endpoint.endswith("/workflow"):
+                permissions = result
+            else:
+                general_permissions = result
+        if admin_unverified:
+            errors.append("Actions administration permissions unverified with this credential")
+        else:
+            for key, value in actions_policy.items():
+                current = permissions if key in permissions else general_permissions
+                if current.get(key) != value:
+                    errors.append(f"remote Actions permission drift: {key} expected {value!r}, got {current.get(key)!r}")
+    else:
+        warnings.append("Actions administration permissions unverified; use --include-admin with an Administration-read credential")
+    return errors
 
 
 def seed(repo, plan):
@@ -265,10 +486,7 @@ def seed(repo, plan):
             entries[key] = by_key[key]["number"]
             remember(journal, entries)
         existing = {label["name"] for label in by_key[key].get("labels", [])}
-        desired = issue_labels(key)
-        missing_labels = [label for label in desired if label not in existing]
-        if missing_labels:
-            gh(f"{base}/issues/{by_key[key]['number']}/labels", "POST", {"labels": missing_labels})
+        reconcile_issue_labels(base, by_key[key]["number"], issue_labels(key), existing)
         return by_key[key]
 
     for title, dependencies, acceptance, tasks in plan:
@@ -309,16 +527,50 @@ def seed(repo, plan):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", metavar="OWNER/REPO", help="modify the explicitly selected GitHub repository")
+    parser.add_argument("--check-labels", action="store_true", help="validate the local label manifest, mappings, and forms")
+    parser.add_argument("--check-remote", metavar="OWNER/REPO", help="read-only check of remote labels, rulesets, and basic settings")
+    parser.add_argument(
+        "--include-admin", "--require-admin", dest="include_admin", action="store_true",
+        help="also verify Actions administration permissions and complete rulesets; requires Administration read",
+    )
+    parser.add_argument(
+        "--require-full-ruleset", action="store_true",
+        help="fail if the credential cannot read bypass actors for either ruleset",
+    )
     parser.add_argument("--milestone", help="restrict to a single planning code, such as M00")
     args = parser.parse_args()
+    for option in (args.apply, args.check_remote):
+        if option and not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", option):
+            parser.error(f"expects OWNER/REPO: {option}")
+    if args.apply and (args.check_labels or args.check_remote):
+        parser.error("--apply cannot be combined with read-only checks")
+    if args.check_labels or args.check_remote:
+        errors = validate_label_manifest() if args.check_labels else []
+        warnings = []
+        if args.check_remote:
+            try:
+                errors.extend(check_remote(
+                    args.check_remote,
+                    include_admin=args.include_admin,
+                    require_full_ruleset=args.require_full_ruleset,
+                    warnings=warnings,
+                ))
+            except (OSError, subprocess.CalledProcessError) as error:
+                parser.error(f"remote check failed: {error}")
+        for warning in warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+        for error in errors:
+            print(error, file=sys.stderr)
+        if errors:
+            return 1
+        print("Label/governance checks: OK")
+        return 0
     plan = roadmap()
     if args.milestone:
         plan = [entry for entry in plan if entry[0].split()[0] == args.milestone]
         if not plan:
             parser.error("unknown milestone code")
     if args.apply:
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.apply):
-            parser.error("--apply expects OWNER/REPO")
         seed(args.apply, plan)
     else:
         for title, _, _, items in plan:
@@ -329,4 +581,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

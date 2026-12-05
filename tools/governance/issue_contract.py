@@ -3,7 +3,7 @@
 import re
 from datetime import date
 
-CONTRACT_VERSION = "v1"
+CONTRACT_VERSION = "v2"
 KIND_SLUGS = {
     "Feature": "feature",
     "Bug": "bug",
@@ -12,15 +12,16 @@ KIND_SLUGS = {
 }
 TASK_ROLES = {"实现", "独立 QA", "安全评审", "ADR", "维护", "发布", "待确认"}
 
-AI_FIELDS = ("允许范围", "禁止动作", "停止条件", "输出格式")
-APPROVAL_FIELDS = ("批准者", "批准范围", "允许工具/环境", "有效期", "批准引用")
+EXECUTION_FIELDS = ("允许范围", "禁止动作", "停止条件", "输出格式")
 READINESS_FIELD = "派发状态"
-CONSTRAINT_FIELDS = AI_FIELDS + (READINESS_FIELD,)
+CONSTRAINT_FIELDS = EXECUTION_FIELDS + (READINESS_FIELD,)
+APPROVAL_FIELDS = ("批准者", "批准范围", "允许工具/环境", "有效期", "批准引用")
+EVIDENCE_FIELDS = ("候选 SHA", "基线 SHA", "环境", "命令", "预期", "实际", "证据链接")
+TRACKER_EVIDENCE_FIELDS = EVIDENCE_FIELDS + (
+    "已合并/发布 SHA", "版本", "平台/渠道矩阵", "批准", "剩余风险", "延期项去向",
+)
 REQUIRED_PROHIBITION_TOKENS = ("未经授权", "生产", "发布", "GitHub", "外部", "凭据")
-PLACEHOLDER_SECTIONS = {
-    "用户场景与交互", "任务角色", "环境", "依赖", "复现或执行步骤", "证据",
-    "风险、权限与回退", "批准记录", "AI 执行约束",
-}
+REASONED_ABSENCE_FIELDS = {"环境", "平台/渠道矩阵", "剩余风险", "延期项去向"}
 VAGUE_ACCEPTANCE = {
     "完成", "测试通过", "修复", "实现", "可用", "通过", "搞定", "做好",
 }
@@ -36,31 +37,41 @@ PLACEHOLDER_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:TODO|TBD|FIXME)(?![A-Za-z0-9])",
     re.IGNORECASE,
 )
+CONTRACT_MARKER_RE = re.compile(
+    r"^<!--\s*polarark-issue-contract:(?P<version>[A-Za-z0-9_.-]+)\s+kind=(?P<kind>[a-z-]+)\s*-->$"
+)
 
-SECTION_ORDER = {
+# Read-only compatibility with the published v1 contract. No renderer emits these
+# headings, and v1 cannot be used for dispatch readiness.
+V1_EXECUTION_HEADING = "AI 执行约束"
+V1_SECTION_ORDER = {
     "Feature": (
         "目标", "用户场景与交互", "范围与非目标", "依赖", "环境",
         "兼容性与非功能要求", "复现或执行步骤", "预期与验收", "证据",
-        "风险、权限与回退", "批准记录", "AI 执行约束",
+        "风险、权限与回退", "批准记录", V1_EXECUTION_HEADING,
     ),
     "Bug": (
         "目标", "影响与频率", "范围与非目标", "依赖", "环境",
         "复现或执行步骤", "预期与验收", "回归范围", "证据",
-        "风险、权限与回退", "批准记录", "AI 执行约束",
+        "风险、权限与回退", "批准记录", V1_EXECUTION_HEADING,
     ),
     "Task": (
         "目标", "任务角色", "交付物", "范围与非目标", "依赖", "环境",
         "复现或执行步骤", "预期与验收", "证据", "风险、权限与回退",
-        "批准记录", "AI 执行约束",
+        "批准记录", V1_EXECUTION_HEADING,
     ),
     "Milestone": (
         "目标", "必交项", "范围与非目标", "依赖", "环境",
         "复现或执行步骤", "预期与验收", "结项与延期规则", "证据",
-        "风险、权限与回退", "批准记录", "AI 执行约束",
+        "风险、权限与回退", "批准记录", V1_EXECUTION_HEADING,
     ),
 }
+SECTION_ORDER = {
+    kind: tuple("执行约束" if heading == V1_EXECUTION_HEADING else heading for heading in headings)
+    for kind, headings in V1_SECTION_ORDER.items()
+}
 
-DEFAULT_AI_CONSTRAINTS = """允许范围：仅本 Issue 声明的文件、命令、环境和权限。
+DEFAULT_EXECUTION_CONSTRAINTS = """允许范围：仅本 Issue 声明的文件、命令、环境和权限。
 禁止动作：不得修改无关文件、访问未授权资源，或执行未经授权的生产、发布、GitHub 管理、外部系统写入；包括 roadmap.py --apply、Issue/Milestone/标签变更和凭据操作。
 停止条件：验收歧义、范围冲突、缺少权限或检查失败且无法定位时，停止并记录。
 输出格式：变更摘要、验证命令、预期与实际结果、候选 SHA、剩余风险。
@@ -68,7 +79,7 @@ DEFAULT_AI_CONSTRAINTS = """允许范围：仅本 Issue 声明的文件、命令
 
 
 def contract_marker(kind):
-    """Return the canonical body marker for a contract type."""
+    """Return the canonical v2 body marker for a contract type."""
     if kind not in KIND_SLUGS:
         raise ValueError(f"Unknown Issue contract type: {kind}")
     return f"<!-- polarark-issue-contract:{CONTRACT_VERSION} kind={KIND_SLUGS[kind]} -->"
@@ -191,6 +202,18 @@ def meaningless_value(value):
     )
 
 
+def unresolved_evidence_value(field, value):
+    """Allow reasoned absence only for evidence fields where it is meaningful."""
+    normalized = value.strip()
+    if PLACEHOLDER_RE.search(normalized):
+        return True
+    if field in REASONED_ABSENCE_FIELDS and re.fullmatch(
+        r"(?:无|不适用)\s*[（(][^()（）]+[)）]", normalized
+    ):
+        return False
+    return meaningless_value(normalized)
+
+
 def has_visible_content(content):
     if not mask_html_comments(content).strip():
         return False
@@ -199,26 +222,37 @@ def has_visible_content(content):
     return bool(re.search(r"^ {0,3}(`{3,}|~{3,})", content, re.MULTILINE))
 
 
-def validate_fields(kind, fields):
+def validate_fields(kind, fields, version=CONTRACT_VERSION):
     """Return contract errors for a heading-keyed field mapping."""
     if kind not in SECTION_ORDER:
         return [f"unknown Issue contract type: {kind}"]
+    order = V1_SECTION_ORDER[kind] if version == "v1" else SECTION_ORDER[kind]
+    execution_heading = V1_EXECUTION_HEADING if version == "v1" else "执行约束"
     errors = []
-    for heading in SECTION_ORDER[kind]:
+    for heading in order:
         content = (fields.get(heading) or "").strip()
         if not has_visible_content(content):
             errors.append(f"missing or empty section: {heading}")
         elif re.search(r"^ {0,3}#{2,3}[ \t]+", visible_prose(content), re.MULTILINE):
             errors.append(f"section must not contain another section heading: {heading}")
-    ai_constraints = visible_prose(fields.get("AI 执行约束") or "")
-    ai_values, ai_duplicates = labeled_values(ai_constraints, CONSTRAINT_FIELDS)
+    constraints = visible_prose(fields.get(execution_heading) or "")
+    constraint_values, constraint_duplicates = labeled_values(constraints, CONSTRAINT_FIELDS)
     for field in CONSTRAINT_FIELDS:
-        if meaningless_value(ai_values[field]):
-            errors.append(f"AI 执行约束 missing or unsafe field: {field}")
-    if ai_values[READINESS_FIELD] not in {"草稿", "就绪"}:
-        errors.append("AI 执行约束 派发状态 must be 草稿 or 就绪")
-    for field in sorted(ai_duplicates):
-        errors.append(f"AI 执行约束 duplicate field: {field}")
+        if meaningless_value(constraint_values[field]):
+            errors.append(f"{execution_heading} missing or unsafe field: {field}")
+    if constraint_values[READINESS_FIELD] not in {"草稿", "就绪"}:
+        errors.append(f"{execution_heading} 派发状态 must be 草稿 or 就绪")
+    for field in sorted(constraint_duplicates):
+        errors.append(f"{execution_heading} duplicate field: {field}")
+    if version == CONTRACT_VERSION:
+        evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
+        evidence = visible_prose(fields.get("证据") or "")
+        evidence_values, evidence_duplicates = labeled_values(evidence, evidence_fields)
+        for field in evidence_fields:
+            if not evidence_values[field]:
+                errors.append(f"证据 missing or empty field: {field}")
+        for field in sorted(evidence_duplicates):
+            errors.append(f"证据 duplicate field: {field}")
     approval = visible_prose(fields.get("批准记录") or "")
     _, approval_duplicates = labeled_values(approval, APPROVAL_FIELDS)
     for field in sorted(approval_duplicates):
@@ -239,7 +273,7 @@ def validate_fields(kind, fields):
 
 
 def render_issue(kind, fields):
-    """Render and validate an Issue body from heading-keyed fields."""
+    """Render and validate a v2 Issue body from heading-keyed fields."""
     if kind not in SECTION_ORDER:
         raise ValueError(f"Unknown Issue contract type: {kind}")
     errors = validate_fields(kind, fields)
@@ -255,69 +289,99 @@ def render_issue(kind, fields):
     return body
 
 
-def validate_issue(body, kind, ai_ready=False):
-    """Validate a Markdown Issue body against a native contract type."""
+def _validate_dispatch(body, kind, sections):
+    errors = []
+    for heading in SECTION_ORDER[kind]:
+        content = sections.get(heading) or ""
+        content = re.sub(
+            r"文档不得包含\s*(?:TODO|TBD|FIXME)\s*字样", "", content, flags=re.IGNORECASE
+        )
+        if PLACEHOLDER_RE.search(content):
+            errors.append(f"--dispatch-ready section contains unresolved placeholder: {heading}")
+    evidence_fields = TRACKER_EVIDENCE_FIELDS if kind == "Milestone" else EVIDENCE_FIELDS
+    evidence = visible_prose(sections.get("证据") or "")
+    evidence_values, _ = labeled_values(evidence, evidence_fields)
+    for field in evidence_fields:
+        if unresolved_evidence_value(field, evidence_values[field]):
+            errors.append(f"--dispatch-ready 证据 missing or unresolved field: {field}")
+    approval = visible_prose(sections.get("批准记录") or "")
+    approval_values, _ = labeled_values(approval, APPROVAL_FIELDS)
+    approval_prefixes = tuple(f"{field}{separator}" for field in APPROVAL_FIELDS for separator in ("：", ":"))
+    for line in approval.splitlines():
+        if line.strip() and not line.startswith(approval_prefixes):
+            errors.append("批准记录 contains unrecognized prose")
+    for field in APPROVAL_FIELDS:
+        value = approval_values[field]
+        if meaningless_value(value):
+            errors.append(f"批准记录 missing or unapproved field: {field}")
+        elif re.search(
+            r"(?<!不得)(?<!禁止)(?<!不允许)(?:(?:同时|另行|并)授权|允许)(?:生产|发布|凭据|GitHub|外部)|"
+            r"(?<!不得)(?<!禁止)(?<!不允许)(?<!同时)(?<!另行)(?<!并)授权(?:生产|发布|凭据|GitHub|外部)",
+            value,
+        ):
+            errors.append(f"批准记录 contains conflicting inline authorization: {field}")
+    if not re.fullmatch(r"@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", approval_values["批准者"]):
+        errors.append("批准者 must be an @GitHub login; dispatcher must verify authorization")
+    if not re.search(r"#\d+|https://github\.com/", approval_values["批准引用"]):
+        errors.append("批准引用 must be an Issue/PR number or GitHub URL")
+    try:
+        expiry = date.fromisoformat(approval_values["有效期"])
+    except ValueError:
+        errors.append("有效期 must be an ISO date (YYYY-MM-DD)")
+    else:
+        if expiry < date.today():
+            errors.append("有效期 must not be in the past")
+    constraints = visible_prose(sections.get("执行约束") or "")
+    constraint_values, _ = labeled_values(constraints, CONSTRAINT_FIELDS)
+    missing_policy = [token for token in REQUIRED_PROHIBITION_TOKENS if token not in constraint_values["禁止动作"]]
+    if missing_policy:
+        errors.append("禁止动作 missing required safety policy: " + ", ".join(missing_policy))
+    if re.match(r"^(?:允许|可|可以)", constraint_values["禁止动作"]) or re.search(
+        r"均允许|允许未经授权|允许生产|允许发布|允许.*(?:凭据|GitHub|外部)",
+        constraint_values["禁止动作"],
+    ):
+        errors.append("禁止动作 must not grant prohibited permissions")
+    if constraint_values[READINESS_FIELD] != "就绪":
+        errors.append("--dispatch-ready requires 派发状态：就绪")
+    return errors
+
+
+def validate_issue(body, kind, dispatch_ready=False):
+    """Validate a Markdown Issue body; v1 is read-only and never dispatchable."""
     if kind not in KIND_SLUGS:
         return [f"unknown Issue contract type: {kind}"]
     sections, duplicates = parse_issue(body)
     errors = [f"duplicate section: {heading}" for heading in sorted(duplicates)]
-    errors.extend(validate_fields(kind, sections))
-    allowed_headings = set(SECTION_ORDER[kind]) | {"契约标记"}
+    markers = contract_markers(body)
+    version = None
+    if len(markers) != 1:
+        errors.append("Issue body must contain exactly one contract marker")
+    else:
+        match = CONTRACT_MARKER_RE.fullmatch(markers[0])
+        if match is None or match.group("kind") != KIND_SLUGS[kind]:
+            errors.append("contract marker is malformed or does not match type")
+        else:
+            version = match.group("version")
+            if version not in {"v1", CONTRACT_VERSION}:
+                errors.append(f"unsupported Issue contract version: {version}")
+            elif markers[0] != f"<!-- polarark-issue-contract:{version} kind={KIND_SLUGS[kind]} -->":
+                errors.append("contract marker does not match type")
+    if version not in {"v1", CONTRACT_VERSION}:
+        # Still validate fields to return useful errors, using v2 semantics for
+        # missing/unknown versions. Unknown markers never authorize dispatch.
+        version = CONTRACT_VERSION
+        order = SECTION_ORDER[kind]
+    else:
+        order = V1_SECTION_ORDER[kind] if version == "v1" else SECTION_ORDER[kind]
+    errors.extend(validate_fields(kind, sections, version))
+    allowed_headings = set(order) | {"契约标记"}
     for heading in sections:
         if heading not in allowed_headings:
             errors.append(f"unknown section heading: {heading}")
-    markers = contract_markers(body)
-    if len(markers) != 1:
-        errors.append("Issue body must contain exactly one contract marker")
-    elif markers[0] != contract_marker(kind):
-        errors.append(f"contract marker does not match type: {kind}")
-    if "契约标记" in sections and contract_marker(kind) not in sections["契约标记"]:
+    if "契约标记" in sections and markers and markers[0] not in sections["契约标记"]:
         errors.append("契约标记 section must contain the canonical marker")
-    if ai_ready:
-        for heading in SECTION_ORDER[kind]:
-            if heading not in PLACEHOLDER_SECTIONS:
-                continue
-            content = (sections.get(heading) or "").strip()
-            if PLACEHOLDER_RE.search(content):
-                errors.append(f"ai:ready section contains unresolved placeholder: {heading}")
-        approval = visible_prose(sections.get("批准记录") or "")
-        approval_values, _ = labeled_values(approval, APPROVAL_FIELDS)
-        approval_prefixes = tuple(f"{field}{separator}" for field in APPROVAL_FIELDS for separator in ("：", ":"))
-        for line in approval.splitlines():
-            if line.strip() and not line.startswith(approval_prefixes):
-                errors.append("批准记录 contains unrecognized prose")
-        for field in APPROVAL_FIELDS:
-            value = approval_values[field]
-            if meaningless_value(value):
-                errors.append(f"批准记录 missing or unapproved field: {field}")
-            elif re.search(
-                r"(?<!不得)(?<!禁止)(?<!不允许)(?:(?:同时|另行|并)授权|允许)(?:生产|发布|凭据|GitHub|外部)|"
-                r"(?<!不得)(?<!禁止)(?<!不允许)(?<!同时)(?<!另行)(?<!并)授权(?:生产|发布|凭据|GitHub|外部)",
-                value,
-            ):
-                errors.append(f"批准记录 contains conflicting inline authorization: {field}")
-        if not re.fullmatch(r"@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", approval_values["批准者"]):
-            errors.append("批准者 must be an @GitHub login; dispatcher must verify authorization")
-        if not re.search(r"#\d+|https://github\.com/", approval_values["批准引用"]):
-            errors.append("批准引用 must be an Issue/PR number or GitHub URL")
-        try:
-            expiry = date.fromisoformat(approval_values["有效期"])
-        except ValueError:
-            errors.append("有效期 must be an ISO date (YYYY-MM-DD)")
-        else:
-            if expiry < date.today():
-                errors.append("有效期 must not be in the past")
-        ai_constraints = visible_prose(sections.get("AI 执行约束") or "")
-        ai_values, _ = labeled_values(ai_constraints, CONSTRAINT_FIELDS)
-        missing_policy = [token for token in REQUIRED_PROHIBITION_TOKENS if token not in ai_values["禁止动作"]]
-        if missing_policy:
-            errors.append("禁止动作 missing required safety policy: " + ", ".join(missing_policy))
-        if re.match(r"^(?:允许|可|可以)", ai_values["禁止动作"]) or re.search(
-            r"均允许|允许未经授权|允许生产|允许发布|允许.*(?:凭据|GitHub|外部)",
-            ai_values["禁止动作"],
-        ):
-            errors.append("禁止动作 must not grant prohibited permissions")
-        readiness_values, _ = labeled_values(ai_constraints, (READINESS_FIELD,))
-        if readiness_values[READINESS_FIELD] != "就绪":
-            errors.append("ai:ready requires 派发状态：就绪")
+    if dispatch_ready and version == "v1":
+        errors.append("--dispatch-ready does not accept read-only v1 contracts; migrate to v2")
+    elif dispatch_ready:
+        errors.extend(_validate_dispatch(body, kind, sections))
     return errors
