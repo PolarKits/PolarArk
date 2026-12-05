@@ -69,13 +69,13 @@ Flutter 桌面与移动壳共用 Rust 的 Vault、资产、协议、策略、同
 
 | 里程碑 | 硬依赖 | 实现 Issue | 验收 Issue 与通过条件 |
 | --- | --- | --- | --- |
-| D01 三平台最小制品 | M01、M02 | Rust 核心与 Flutter 桌面构建；定义 capability manifest、版本与平台架构。 | 清洁 Windows/Linux/macOS 设备实测安装、启动、CJK、vault 和 SSH，记录签名链、依赖许可证、Wayland/X11 与 macOS 架构范围。 |
-| D02 官网签名发布 | D01 | Windows 签名、Apple Developer ID/公证、Linux 签名、自动生成 SBOM 与 provenance。 | 校验证书与哈希，验证升级、拒绝损坏制品、卸载和回退数据；留存三平台可下载并验证的预览版。 |
-| D03 桌面 Serial | D01、M03 | 独立适配器、权限、设备状态与波特率 UI。 | 三平台用回环和实物夹具运行，验证拔插、权限、二进制正确性，与无 Serial 包的同步往返。 |
-| D04 Microsoft Store 探针/内测 | D01 | MSIX 能力清单和更新；如需 MSI/EXE，准备静默安装和独立无 Serial 构建。 | Partner Center 测试提交、实际安装、升级、权限和商店渠道无 Serial，发布记录显示审核结论。 |
-| D05 Mac App Store 探针/内测 | D01 | 沙盒、文件 bookmark、签名、移除直发更新器和动态代码路径。 | 安装真实内测构建，完成网络、文件、固定驱动、权限和 Store 更新路径；无 Serial，提供泛远程镜像说明并记录审核。 |
-| D06 移动核心与 iOS | M10 | 封装 Rust ABI、触屏工作台、系统安全存储、生命周期和可选 Server 代办。 | TestFlight 安装，IPv6-only、内网权限拒绝、iPad 键鼠、切后台、签名和无 Serial；App Review 的接入结论单独记录。 |
-| D07 Google Play | M10 | 生成 AAB，签名、目标 API、Data safety、测试轨与渐进发布。 | ARM64/16 KB 设备验证、前台/后台策略、Play 安装与升级，无 Serial；按账户当前要求完成测试轨资格。 |
-| D08 非商店 Android 与设备验证 | D07 | 签名分发策略，评估 USB Host Serial 与区域开发者验证。 | 两类适配器实测，验证用户授权、拔插、升级不串包、实际目标地区可安装；不能通过时保持计划状态。 |
-| D09 HarmonyOS NEXT 可行性 | M10 | ArkTS/NDK N-API 调用 Rust，走 DevEco 签名构建与 AppGallery 测试。 | 一台真机跑密钥、SSH/TLS、文件、CJK 与后台恢复，确认 ABI、许可证、备案和可分发地区；再决定完整功能移植。 |
-| D10 Server 发行 | M14 | 签名 OCI、部署文档、兼容矩阵、备份与迁移、受限测试环境。 | 两个 CPU 架构部署，升级失败恢复，客户端/Server 交叉版本联调，出口策略与 Serial 禁止拓扑可证明。 |
+| D01 三平台最小制品 | M01、M02 | **构建三平台桌面最小制品** Rust 核心与 Flutter 桌面构建；定义 capability manifest、版本与平台架构。 | **实测三平台桌面制品安装与运行** 清洁 Windows/Linux/macOS 设备实测安装、启动、CJK、vault 和 SSH，记录签名链、依赖许可证、Wayland/X11 与 macOS 架构范围。 |
+| D02 官网签名发布 | D01 | **构建官网下载的签名制品** Windows 签名、Apple Developer ID/公证、Linux 签名、自动生成 SBOM 与 provenance。 | **校验官网制品签名、升级和回退** 校验证书与哈希，验证升级、拒绝损坏制品、卸载和回退数据；留存三平台可下载并验证的预览版。 |
+| D03 桌面 Serial | D01、M03 | **实现桌面直装版 Serial** 独立适配器、权限、设备状态与波特率 UI。 | **实测桌面串口与跨渠道资产往返** 三平台用回环和实物夹具运行，验证拔插、权限、二进制正确性，与无 Serial 包的同步往返。 |
+| D04 Microsoft Store 探针/内测 | D01 | **制作 Microsoft Store 内测构建** MSIX 能力清单和更新；如需 MSI/EXE，准备静默安装和独立无 Serial 构建。 | **验收 Microsoft Store 安装、升级与能力** Partner Center 测试提交、实际安装、升级、权限和商店渠道无 Serial，发布记录显示审核结论。 |
+| D05 Mac App Store 探针/内测 | D01 | **制作 Mac App Store 内测构建** 沙盒、文件 bookmark、签名、移除直发更新器和动态代码路径。 | **验收 Mac App Store 沙盒与更新** 安装真实内测构建，完成网络、文件、固定驱动、权限和 Store 更新路径；无 Serial，提供泛远程镜像说明并记录审核。 |
+| D06 移动核心与 iOS | M10 | **构建 iOS 移动工作台** 封装 Rust ABI、触屏工作台、系统安全存储、生命周期和可选 Server 代办。 | **在 TestFlight 验证 iOS 工作台** TestFlight 安装，IPv6-only、内网权限拒绝、iPad 键鼠、切后台、签名和无 Serial；App Review 的接入结论单独记录。 |
+| D07 Google Play | M10 | **制作 Google Play 测试轨构建** 生成 AAB，签名、目标 API、Data safety、测试轨与渐进发布。 | **验收 Google Play 安装与升级** ARM64/16 KB 设备验证、前台/后台策略、Play 安装与升级，无 Serial；按账户当前要求完成测试轨资格。 |
+| D08 非商店 Android 与设备验证 | D07 | **设计非商店 Android 签名与 USB Serial 适配** 签名分发策略，评估 USB Host Serial 与区域开发者验证。 | **验证非商店 Android 的安装和外设兼容** 两类适配器实测，验证用户授权、拔插、升级不串包、实际目标地区可安装；不能通过时保持计划状态。 |
+| D09 HarmonyOS NEXT 可行性 | M10 | **验证 HarmonyOS NEXT 的 Rust 桥接与签名构建** ArkTS/NDK N-API 调用 Rust，走 DevEco 签名构建与 AppGallery 测试。 | **在真机验证 HarmonyOS NEXT 的关键能力** 一台真机跑密钥、SSH/TLS、文件、CJK 与后台恢复，确认 ABI、许可证、备案和可分发地区；再决定完整功能移植。 |
+| D10 Server 发行 | M14 | **构建 Server 签名镜像与部署流程** 签名 OCI、部署文档、兼容矩阵、备份与迁移、受限测试环境。 | **验证 Server 双架构部署、兼容与恢复** 两个 CPU 架构部署，升级失败恢复，客户端/Server 交叉版本联调，出口策略与 Serial 禁止拓扑可证明。 |

@@ -1,6 +1,5 @@
 name: 里程碑跟踪
 description: 将阶段跟踪 Issue 关联到一个原生 Milestone。
-title: "[跟踪] "
 type: Task
 body:
   - type: textarea

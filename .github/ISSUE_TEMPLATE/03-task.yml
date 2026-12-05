@@ -1,6 +1,5 @@
 name: 工程或验证任务
 description: 用于实现、独立 QA、维护与 ADR。
-title: "[Task] "
 type: Task
 body:
   - type: textarea

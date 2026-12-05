@@ -1,6 +1,5 @@
 name: 功能需求
 description: 记录可感知的用户能力。
-title: "[Feature] "
 type: Feature
 body:
   - type: textarea

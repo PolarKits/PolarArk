@@ -1,6 +1,5 @@
 name: 缺陷报告
 description: 记录可复现的行为缺陷。
-title: "[Bug] "
 type: Bug
 body:
   - type: textarea

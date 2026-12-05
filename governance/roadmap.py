@@ -21,17 +21,27 @@ def rows(filename, prefix, columns):
 
 def roadmap():
     plan = []
-    for title, dependencies, tasks, acceptance in rows("04-roadmap.md", "M", 4):
-        items = re.findall(r"\*\*([A-Z0-9-]+)\*\* (.*?)(?=；\*\*|$)", tasks)
-        if len(items) < 2 or tasks.count("**") != 2 * len(items):
-            raise ValueError(f"Invalid tasks for {title}")
+    for title, dependencies, tasks, qa_title, acceptance in rows("04-roadmap.md", "M", 5):
+        items = []
+        for task in re.split(r"；(?=\*\*)", tasks):
+            match = re.fullmatch(r"\*\*([A-Z0-9-]+)：([^*]+)\*\* (.+)", task)
+            if not match:
+                raise ValueError(f"Invalid issue title or details for {title}: {task}")
+            items.append(match.groups())
+        if len(items) < 2 or not qa_title:
+            raise ValueError(f"Missing implementation or QA tasks for {title}")
         key = title.split()[0]
-        items.append((f"{key}-QA", f"独立验证 {title}。整体验收要求 · {acceptance}"))
+        items.append((f"{key}-QA", qa_title, acceptance))
         plan.append((title, dependencies, acceptance, items))
     for title, dependencies, implementation, acceptance in rows("06-distribution.md", "D", 4):
         key = title.split()[0]
-        plan.append((title, dependencies, acceptance,
-                     [(f"{key}-DEV", implementation), (f"{key}-QA", acceptance)]))
+        items = []
+        for suffix, field in (("DEV", implementation), ("QA", acceptance)):
+            match = re.fullmatch(r"\*\*([^*]+)\*\* (.+)", field)
+            if not match:
+                raise ValueError(f"Invalid {suffix} title or details for {title}")
+            items.append((f"{key}-{suffix}", *match.groups()))
+        plan.append((title, dependencies, items[1][2], items))
     codes = [code for title, _, _, items in plan for code in [title.split()[0], *[item[0] for item in items]]]
     if len(codes) != len(set(codes)) or not plan:
         raise ValueError("Duplicate or missing roadmap identifiers")
@@ -40,7 +50,7 @@ def roadmap():
         for dependency in dependency_codes(dependencies):
             if dependency not in prior_codes:
                 raise ValueError(f"Unknown or out-of-order prerequisite {dependency} for {title}")
-        prior_codes.update([title.split()[0], *[code for code, _ in tasks]])
+        prior_codes.update([title.split()[0], *[code for code, _, _ in tasks]])
     return plan
 
 
@@ -131,7 +141,7 @@ def seed(repo, plan):
             by_key[key] = issue
 
     requested_codes = {title.split()[0] for title, _, _, _ in plan}
-    requested_codes.update(code for _, _, _, tasks in plan for code, _ in tasks)
+    requested_codes.update(code for _, _, _, tasks in plan for code, _, _ in tasks)
     prerequisites = {code for _, deps, _, _ in plan for code in dependency_codes(deps)}
     # The issues list can lag a successful POST. Recover local writes by number.
     for key, number in entries.items():
@@ -170,7 +180,7 @@ def seed(repo, plan):
                 "title": title, "description": description,
             })
         milestone = milestones[title]["number"]
-        parent = issue(key, f"[跟踪] {title}", f"## 交付目标\n\n{title.partition(' \u00b7 ')[2] or title}\n\n"
+        parent = issue(key, title, f"## 交付目标\n\n{title.partition(' \u00b7 ')[2] or title}\n\n"
                        f"## 硬依赖\n\n{dependencies}\n\n## 整体验收\n\n{acceptance}\n\n## 结项证据\n\n"
                        "归档候选与已合并 SHA、测试环境、结果、批准和延期项。", milestone)
         milestone_info = milestones[title]
@@ -190,8 +200,8 @@ def seed(repo, plan):
                     gh(endpoint, "POST", {"issue_id": blocker})
         sub_endpoint = f"{base}/issues/{parent['number']}/sub_issues"
         children = {item["id"] for item in gh(f"{sub_endpoint}?per_page=100")}
-        for code, details in tasks:
-            child = issue(code, f"[{code}] {details.split('，')[0].split('；')[0][:54]}",
+        for code, issue_title, details in tasks:
+            child = issue(code, issue_title,
                           f"## 目标与验收\n\n{details}\n\n## 依赖\n\n"
                           f"阶段跟踪 #{parent['number']}。需要硬依赖时使用 GitHub Blocked by。\n\n## 证据\n\n"
                           "记录环境、验证命令或动作、预期、实际结果和候选 SHA。", milestone)
@@ -216,7 +226,9 @@ def main():
         seed(args.apply, plan)
     else:
         for title, _, _, items in plan:
-            print(f"{title}  {', '.join(code for code, _ in items)}")
+            print(title)
+            for code, issue_title, _ in items:
+                print(f"  {code}  {issue_title}")
         print(f"{len(plan)} milestones, {sum(len(entry[3]) for entry in plan)} task issues")
 
 
